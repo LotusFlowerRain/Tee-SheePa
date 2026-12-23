@@ -88,7 +88,7 @@ Every golfer has a GPS in the pocket. When you have [the server](hosting.md), th
 2. Print the poster for the counter and the first tee. The same address works on an NFC tag: golfers hold their phone to it.
 3. A golfer scans the code, chooses the tee time and taps **Share my position**. That is all. There is nothing to install.
 
-On the map every phone is a small dot in the color of its group. The panel of a group says how many are connected, and has a code only for this group (**Connect a phone**), so nobody has to choose a tee time. Somebody who chose the wrong one taps **Not yours?** on their page.
+On the map every phone is a small dot in the color of its group. With only one phone in a group the dot is hidden under the circle of the group, because both are at the same place. The panel of a group says how many are connected, and has a code only for this group (**Connect a phone**), so nobody has to choose a tee time. Somebody who chose the wrong one taps **Not yours?** on their page.
 
 Golfers can connect up to two hours before their tee time. Waiting on the first tee does not start their round on the board.
 

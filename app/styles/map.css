@@ -62,9 +62,10 @@
 /* As high as the window, whatever stands above the map. */
 @media (min-width: 761px) { .work:has(> .page-map) { height: 100dvh; } .page-map { min-height: 0; } }
 .map-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 29vw, 372px); }
-.map-stage { position: relative; min-width: 0; }
+.map-stage { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--card); }
 .map-switch { position: absolute; left: 12px; top: 12px; } .map-switch .choice { box-shadow: var(--float); }
-.map-key { position: absolute; left: 12px; bottom: 42px; display: flex; gap: 14px; background: var(--card); border-radius: var(--r-s); box-shadow: var(--float); padding: 6px 12px; font-size: 13px; white-space: nowrap; flex-wrap: wrap; row-gap: 2px; max-width: calc(100% - 24px); }
+/* Below the map and not on it: on some courses there is a hole in that corner. */
+.map-key { display: flex; gap: 2px 14px; padding: 8px 16px; font-size: 13px; white-space: nowrap; flex-wrap: wrap; }
 .map-key li { display: flex; align-items: center; gap: 6px; } .map-key i { width: 12px; height: 12px; border-radius: 50%; }
 /* The same signs as on the map. */
 .map-key .ok { background: var(--ok); } .map-key .warn { background: var(--warn); } .map-key .bad { width: 8px; height: 8px; margin: 2px; background: var(--bad); box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--bad); }
@@ -76,11 +77,11 @@
 .map-rows button:hover { background: var(--hover); } .map-rows button.picked { background: var(--main-soft); }
 .map-rows b { font-weight: 600; display: block; line-height: 1.25; } .map-rows small { color: var(--ink-2); font-size: 13px; } .map-rows .end { display: grid; justify-items: end; gap: 2px; }
 .hole-no { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; background: var(--idle-soft); font-weight: 650; }
-/* Where the map has little room, its key and the switch stand below it. */
+/* Where the map has little room, the switch stands below it as well. */
 @media (max-width: 1180px) {
-  .map-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; background: var(--card); }
+  .map-stage { grid-template-rows: minmax(0, 1fr) auto auto; }
   .map-switch { position: static; grid-row: 2; padding: 8px 16px 0; } .map-switch .choice { box-shadow: none; }
-  .map-key { position: static; grid-row: 3; gap: 2px 14px; box-shadow: none; border-radius: 0; padding: 8px 16px; max-width: none; border-bottom: 1px solid var(--line); }
+  .map-key { grid-row: 3; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 760px) {
   .map-page { grid-template-columns: 1fr; grid-template-rows: 58vh auto; height: auto; } .map-list { overflow: visible; border: 0; }

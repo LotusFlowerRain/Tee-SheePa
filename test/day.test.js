@@ -52,3 +52,11 @@ test('five thousand undos of undos are read without trouble', () => {
   assert.equal(foldDay([add, start, ...chain]).groups.g.startedAt, 2); // undone and brought back, an even number of times
   assert.equal(foldDay([add, start, ...chain, undo('last', 'u4999')]).groups.g.startedAt, null);
 });
+
+test('a tee sheet that comes late still gets the starts and sightings from before', () => {
+  const late = /** @type {DayEvent[]} */ ([{ ...start, at: 5 }, { id: 'c', at: 6, type: 'seen', group: 'g', i: 0, part: null, src: 'shop' }, { ...add, at: 9 }]);
+  const { g } = foldDay(late).groups;
+  assert.deepEqual([g.startedAt, g.seen.length], [5, 1]);
+  assert.equal(foldDay([...late, undo('d', start.id)]).groups.g.startedAt, null);
+  assert.deepEqual(Object.keys(foldDay([...late, { id: 'e', at: 10, type: 'group.remove', group: 'g' }, { ...start, id: 'f', at: 11 }]).groups), []);
+});

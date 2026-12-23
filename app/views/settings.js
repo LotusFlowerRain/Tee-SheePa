@@ -287,7 +287,8 @@ function AddLink({ store, onClose }) {
   if (link?.url) {
     return html`<${Dialog} title=${t('The link for {name}', { name: link.name || roleName(link.role) })} onClose=${onClose}>
       <p class="note warn">${t('This link is shown only once. Scan it or send it now. If it gets lost, delete it and make a new one.')}</p>
-      <div class="settings-link"><${QrCode} text=${link.url} label=${t('QR code with the link')} /><div class="stack"><p>${link.role === 'display' ? t('Open the link in the browser of the television, then open the television view there.') : t('Point the camera of the phone at the code, then open the page. It can be added to the home screen like an app.')}</p>
+      ${/^http:\/\/(localhost|127\.|\[::1\])/.test(link.url) && html`<p class="note bad">${t('This link only works on this computer. For other devices open the board through its https address first, and make the link there.')}</p>`}
+      <div class="settings-link"><${QrCode} text=${link.url} label=${t('QR code with the link')} /><div class="stack"><p>${link.role === 'display' ? t('Open the link in the browser of the television.') : t('Point the camera of the phone at the code, then open the page. It can be added to the home screen like an app.')}</p>
         <${CopyField} label=${t('Link')} value=${link.url} /></div></div>
       <div><button class="btn main" type="button" onClick=${onClose}>${t('Done')}</button></div><//>`;
   }

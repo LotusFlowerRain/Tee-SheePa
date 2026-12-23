@@ -143,6 +143,8 @@ test('a late first tee is not the fault of the group', () => {
   assert.equal(b.byId.Boyd.state, 'booked');
   assert.ok(b.teeLate >= 9 && b.teeLate <= 13, `late ${b.teeLate}`);
   assert.ok(read(log, '9:00').byId.Ames.over <= 0, 'the clock starts when they tee off');
+  log.add({ at: at('7:24'), type: 'group.start', group: 'Boyd' });
+  assert.equal(Math.round(read(log, '7:30').teeLate), 14, 'after the last group its delay stays');
 });
 
 test('with a starter on duty, nobody is on the course until somebody says so', () => {

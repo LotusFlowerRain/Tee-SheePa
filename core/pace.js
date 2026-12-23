@@ -189,7 +189,8 @@ export function readBoard(course, day, live, now) {
 
   const groups = Object.values(byId).sort((a, b) => a.startAt - b.startAt || (a.id < b.id ? -1 : 1));
   const playing = groups.filter(v => v.hole !== null);
-  const next = groups.find(v => v.state === 'booked' || v.state === 'late');
+  // The next group on the tee says how late it runs, and after the last one that one.
+  const next = groups.find(v => v.state === 'booked' || v.state === 'late'), onTee = next ?? groups.findLast(v => v.state !== 'noshow');
   const seenAt = playing.flatMap(v => (v.seenAgo === null ? [] : [now - v.seenAgo * MINUTE]));
 
   const centre = centreOf(course);
@@ -200,7 +201,7 @@ export function readBoard(course, day, live, now) {
     calls: findCalls(course, groups, byId, runners, tracks, clock, now),
     onCourse: playing.length,
     finished: groups.filter(v => v.state === 'finished').length,
-    teeLate: next ? Math.max(0, (next.startAt - next.group.tee) / MINUTE) : 0,
+    teeLate: onTee ? Math.max(0, (onTee.startAt - onTee.group.tee) / MINUTE) : 0,
     lastSeenAt: seenAt.length ? Math.max(...seenAt) : null,
     hold: day.holds.find(h => h.to === null) ?? null,
     pathOnly: day.pathOnly,

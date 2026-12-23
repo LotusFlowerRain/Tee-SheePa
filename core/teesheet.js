@@ -238,7 +238,7 @@ const UNNAMED = /^(guest|member|player|golfer|tba|tbd|x|single|walk[ -]?(in|on)|
 /* ---------- Names ---------- */
 
 /** Names that belong to a company or a team and make no sense in halves. */
-const TOGETHER = /\b(team|group|league|corp|inc|llc|ltd|co|company|club|outing|party|family|school|college|university|association|assoc|society|bank|realty|church|foundation|seniors?|ladies|men'?s|women'?s)\b|[#\d]/i;
+const TOGETHER = /\b(team|group|league|corp|inc|llc|ltd|co|company|club|outing|party|family|school|college|university|association|assoc|society|bank|realty|church|foundation|seniors?|ladies|men'?s|women'?s|guests|twosome|threesome|foursome)\b|[#\d]/i;
 
 /** "O'BRIEN" to "O'Brien". Names that are not all capitals stay as they are. @param {string} s */
 function calm(s) {
@@ -254,8 +254,10 @@ function surname(player) {
   if (s.includes(',')) return calm(s.split(',')[0].trim());
   const words = s.split(' ').filter((w, i) => !(i === 0 && /^(mr|mrs|ms|dr)\.?$/i.test(w)));
   while (words.length > 1 && /^\p{L}\.?$/u.test(words[words.length - 1])) words.pop(); // "Adams A."
-  const small = words.findIndex((w, i) => i > 0 && i < words.length - 1 && /^(de|del|la|le|di|da|dos|du|van|von|der|den|st\.?)$/i.test(w));
-  return calm(words.slice(small > 0 ? small : -1).join(' '));
+  const isSmall = (/** @type {string} */ w) => /^(de|del|la|le|di|da|dos|du|van|von|der|den|st\.?)$/i.test(w);
+  // "Van Morrison" has a first name, "de la Cruz" and "van Dyke" have none.
+  const small = words.findIndex((w, i) => i < words.length - 1 && isSmall(w) && (i > 0 || /^\p{Ll}/u.test(w) || isSmall(words[1])));
+  return calm(words.slice(small >= 0 ? small : -1).join(' '));
 }
 
 /** @param {string[]} players @param {number} size @param {boolean} known  the size stands in the sheet @param {Row} row  the first of the group */

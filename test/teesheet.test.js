@@ -120,7 +120,7 @@ test('sample I: every way of writing a time', () => {
 
 test('names are short enough for the radio', () => {
   /** @type {[string, string][]} */
-  const names = [['SMITH, JOHN', 'Smith'], ['John Smith', 'Smith'], ["O'BRIEN, PAT", "O'Brien"], ['MCDONALD, R', 'McDonald'], ['DE LA CRUZ, ANA', 'De La Cruz'],
+  const names = [['SMITH, JOHN', 'Smith'], ['John Smith', 'Smith'], ["O'BRIEN, PAT", "O'Brien"], ['MCDONALD, R', 'McDonald'], ['DE LA CRUZ, ANA', 'De La Cruz'], ['de la Cruz', 'de la Cruz'], ['Van Morrison', 'Morrison'], ['Harris guests', 'Harris guests'], ['Smith Foursome', 'Smith Foursome'],
     ['Maria de la Cruz', 'de la Cruz'], ['Smith-Jones, A', 'Smith-Jones'], ['John Smith Jr.', 'Smith'], ['Smith, John, Jr.', 'Smith'], ['Adams A.', 'Adams'], ['Müller, Jörg', 'Müller'],
     ['Adams, A Wht', 'Adams'], ['Pat', 'Pat'], ['Mr. Lee', 'Lee'], ['Davis Corp', 'Davis Corp'], ['Walker, Jo', 'Walker'], ['GUEST', '']];
   for (const [cell, name] of names) assert.equal(readSheet(`Time\t#\tName\n8:00 AM\t1\t${cell}`).groups[0]?.name, name, cell);

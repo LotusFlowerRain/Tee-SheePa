@@ -179,6 +179,7 @@ export function advice(visits) {
 export function trustText(v) {
   if (v.seenAgo === null) return t('Nobody has seen them yet. Position worked out from the tee time.');
   const m = Math.round(v.seenAgo);
-  if (v.trust === 'live') return v.phone ? t('Live from a phone in the group.') : t('Live from the tracker.');
-  return m < 1 ? t('Seen just now.') : v.trust === 'seen' ? t('Seen {m} min ago.', { m }) : t('Last seen {m} min ago. Position is an estimate.', { m });
+  // A golfer can stop at any moment, so only a fresh position is called live.
+  if (v.trust === 'live' && !(v.phone && m >= 1)) return v.phone ? t('Live from a phone in the group.') : t('Live from the tracker.');
+  return m < 1 ? t('Seen just now.') : v.trust !== 'guess' ? t('Seen {m} min ago.', { m }) : t('Last seen {m} min ago. Position is an estimate.', { m });
 }

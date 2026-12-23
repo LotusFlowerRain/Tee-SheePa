@@ -50,7 +50,18 @@ export function foldDay(events) {
   /** @type {Day} */
   // Without a prototype: a group may be called "constructor".
   const day = { groups: Object.create(null), holds: [], pathOnly: false, paths: [] };
-  for (const e of events) if (!undone(e.id)) apply(day, e);
+  // A tee sheet often comes when groups are out already. What is then noted about the time before waits for its group.
+  /** @type {Map<string, DayEvent[]>} */
+  const early = new Map(), added = new Set();
+  for (const e of events) {
+    if (undone(e.id)) continue;
+    if ((e.type === 'group.start' || e.type === 'seen') && !added.has(e.group)) early.set(e.group, [...(early.get(e.group) ?? []), e]);
+    apply(day, e);
+    if (e.type !== 'group.add') continue;
+    added.add(e.group);
+    for (const x of early.get(e.group) ?? []) apply(day, x);
+    early.delete(e.group);
+  }
   for (const g of Object.values(day.groups)) g.seen.sort((a, b) => a.at - b.at);
   return day;
 }
