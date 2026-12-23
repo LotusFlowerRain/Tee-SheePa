@@ -1,0 +1,16 @@
+# What Cloudflare may hand out: only the app. Everything else in this folder stays private.
+*
+!index.html
+!round.html
+!sw.js
+!manifest.webmanifest
+!app
+!app/**
+!core
+!core/**
+!assets
+!assets/**
+!demo
+!demo/**
+!courses
+!courses/**

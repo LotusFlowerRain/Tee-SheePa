@@ -1,0 +1,41 @@
+{
+  "name": "tee-sheepa",
+  "version": "1.0.0",
+  "description": "A free pace-of-play board for golf courses. It finds the group that holds everybody up, not the groups stuck behind it.",
+  "keywords": [
+    "golf",
+    "pace-of-play",
+    "tee-sheet",
+    "golf-course",
+    "marshal",
+    "queueing",
+    "gps",
+    "offline-first"
+  ],
+  "homepage": "https://lotusflowerrain.github.io/Tee-SheePa/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LotusFlowerRain/Tee-SheePa.git"
+  },
+  "bugs": "https://github.com/LotusFlowerRain/Tee-SheePa/issues",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "start": "node server/node.js",
+    "check": "tsc",
+    "test": "node --test \"test/*.test.js\"",
+    "simulate": "node scripts/simulate.js",
+    "test:browser": "node --test \"test/browser/*.test.js\""
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "playwright-core": "1.66.1",
+    "preact": "11.3.0",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}

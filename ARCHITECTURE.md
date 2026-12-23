@@ -1,371 +1,97 @@
-# Tee Sheet Pulse — Technical Walkthrough
+# How it is built
 
-Pace-of-play management for a semi-private / university golf course.
-Built for CEE 250 / MS&E 265 (Feature Flow), Stanford, Spring 2026.
-
----
-
-## 1. The problem, stated precisely
-
-"Rounds are too slow" is not actionable. Turning it into something a pro shop
-can act on required three separate models:
-
-1. **A target.** What *should* a round take? Not one number — it depends on
-   holes played and whether the group walks or rides.
-2. **A measurement.** Where is each group actually, right now?
-3. **A cost function.** A slow group's delay is not local. It propagates to
-   every group behind it. Pace-of-play is a **queueing problem**, not a
-   per-group problem.
-
-The product follows from (3): the thing worth alerting on is not "this group
-is slow," it is "this group is about to make five other groups slow."
-
----
-
-## 2. Scope boundary — what is real and what is simulated
-
-Stated up front, because it determines how to read everything below.
-
-| Layer | Status |
-|---|---|
-| Pace model, risk scoring, cascade projection, alert logic | **Real** — the actual algorithms, unit-checked |
-| Pro shop UI, all three views, check-in/check-out/dispatch flows | **Real** — complete and interactive |
-| Player behaviour database (112 players) | **Real schema, synthetic rows** |
-| Group positions | **Simulated** — projected from tee time × target pace |
-| GPS hardware | **Does not exist yet.** Designed in Fusion 360, not manufactured |
-| Backend, persistence, auth | **None.** Single static file, no network I/O |
-
-This is deliberate. The alerting logic is the hard part and the part that
-determines whether the hardware is worth building. It was designed *first*,
-against a deterministic simulator, so that the position source could be
-swapped in later without the logic changing. See §6.
-
----
-
-## 3. Architecture
-
-One self-contained HTML file. No build step, no dependencies, no external
-requests — it runs from `file://` or any static host.
-
-That is a deliberate constraint, not laziness: the deliverable needed to be
-something a pro shop manager could open by double-clicking, and something a
-reviewer could read end-to-end in one pass.
+Tee-SheePa has no build step. The files in this repository are the program: open them, read them, change them, reload.
 
 ```
-┌─ DATA (module-level constants) ──────────────────────────────┐
-│  PACE           target minutes, by holes × walking/riding    │
-│  GROUPS         today's tee sheet + status                   │
-│  TRACKERS       13 GPS clips: battery, assignment, source    │
-│  PLAYERS        112 players, historical pace behaviour       │
-│  COURSE_HOLES   18 holes: coords, par, yardage               │
-└──────────────────────────────┬───────────────────────────────┘
-                               │
-┌─ DERIVED (pure functions, no DOM, no side effects) ──────────┐
-│  projHole(g)      where they SHOULD be    (tee time × target)│
-│  actHole(g)       where they ARE          (tee time × actual)│
-│  minsBehind(g)    (projHole − actHole) × target per-hole     │
-│  paceStatus(g)    → on | watch | behind | done | idle        │
-│                                                              │
-│  trackerSource(g) → live | stale | est     ← trust tier      │
-│  position(g)      → { hole, src }          ← provenance      │
-│                                                              │
-│  gapMin(a,b)      minutes of separation between two groups   │
-│  gapThr(a,b)      alert threshold — VARIES BY CONFIDENCE     │
-│  riskScore(g)     pre-round risk from group attributes       │
-│  pdbRisk(p)       historical risk from a player's record     │
-└──────────────────────────────┬───────────────────────────────┘
-                               │
-┌─ RENDER (pure read of state → innerHTML) ────────────────────┐
-│  renderAll()  ─┬─ renderStats      renderTrackers            │
-│                ├─ renderAlerts     renderPaceLegend          │
-│                ├─ renderTeeSheet   renderUpcoming            │
-│                └─ renderDlog                                 │
-│  renderMap()      SVG course board + live positions          │
-│  renderHistory()  player database + pre-round action queue   │
-└──────────────────────────────┬───────────────────────────────┘
-                               │
-┌─ CLOCK ──────────────────────────────────────────────────────┐
-│  setInterval 30s → advance NOW → age trackers → re-render    │
-└──────────────────────────────────────────────────────────────┘
+index.html          the page for the course
+round.html          the page for golfers who share their phone
+app/                everything on the screen
+  main.js             the frame: sidebar, top bar, which screen is open
+  app.js              what belongs to the device: language, theme, which store is open
+  round.js, walk.js   the page for golfers: consent, distance to the green, what is sent
+  logo.js             finds the logo and the color on the website of the course
+  views/              one file per screen
+  stores/             where the data is: demo, this browser, or a server
+  ui.js               the few parts every screen is made of
+  words.js            sentences that explain the numbers
+  lang.js, lang/      translations
+  styles/             plain CSS, colours and sizes are variables in base.css
+  vendor/             Preact and htm, the only libraries, unchanged
+core/               the thinking, without a screen: runs in the browser, in Node and at Cloudflare
+  types.d.ts          the shapes of all data, start here
+  day.js              a day is a list of events
+  queue.js, pace.js   the pace engine
+  locate.js           from a GPS point to a hole
+  round.js            what a golfer's phone may know
+  teesheet.js         reads tee sheets of all kinds
+  report.js, history.js
+  osm.js, library.js, sketch.js   real course maps
+  world.js            a simulated golf course, for the demo and the tests
+server/             the optional server, one core with two adapters
+demo/               the demo on the real Stanford Golf Course
+courses/            holes of 15,000 courses, from OpenStreetMap
+sw.js               keeps the app on the device
 ```
 
-**Data flow is one-directional and stateless.** No component holds derived
-state. Every render recomputes from the data constants, so the board cannot
-drift out of sync with itself. The 30-second tick advances the clock and
-re-renders; there is no diffing and no cache to invalidate.
+## A day is a list of events
 
----
+Nothing is ever changed or deleted. Every action adds an event such as "group 12 was seen on hole 7 at 10:42". The state of the day is worked out from the list each time ([core/day.js](core/day.js)).
 
-## 4. The pace model
+That one decision gives us four things:
 
-```js
-const PACE = {
-  '18-cart':    { total: 255, per: 14.2 },
-  '18-walking': { total: 285, per: 15.8 },
-  '9-cart':     { total: 120, per: 13.3 },
-  '9-walking':  { total: 135, per: 15.0 },
-};
+* **Undo** for everything: an undo is another event that takes one back.
+* **Phones without a signal**: a marshal's notes wait on the phone and join the list later. The list is sorted by time, so everybody ends up with the same board.
+* **Sending twice does no harm**: every event has its own id.
+* **Reports** about any day, with rules that can get better later.
+
+## From the list to the board
+
+```mermaid
+flowchart LR
+  A[Tee sheet] --> L[(List of events)]
+  B[Marshal's notes] --> L
+  C[Starter and shop] --> L
+  T[Trackers and golfers' phones] --> F[core/locate.js: which hole?] --> L
+  L --> D[core/day.js: the state of the day]
+  D --> Q[core/queue.js: play everybody forward]
+  Q --> P[core/pace.js: who waits, who is slow, where would a visit help?]
+  P --> S[Screens]
 ```
 
-Two projections run against every group:
+`readBoard(course, day, live, now)` turns the state of a day into everything a screen shows. It is a pure function: the same input gives the same board, on every device, in every test. A board with 50 groups takes a few milliseconds, so it is simply worked out again whenever something changes. [docs/pace-model.md](docs/pace-model.md) explains the engine.
 
-- `projHole()` — hole they should be on, from elapsed time ÷ target per-hole
-- `actHole()`  — hole they are on, from elapsed time ÷ their observed per-hole
+## Three places for the data
 
-`minsBehind()` is the gap between those two, expressed in minutes.
+Every screen reads from a store and writes with `store.record(event)`. It does not know which kind of store it is ([app/stores/base.js](app/stores/base.js)).
 
-**Design decision — status is relative, not absolute.** `paceStatus()`
-classifies on `minsBehind / elapsed`, not on raw minutes:
+| Store | For | Keeps the data |
+|---|---|---|
+| `DemoStore` | trying it out | in memory, with its own clock |
+| `LocalStore` | one computer in the shop | in IndexedDB, all windows stay in step, with a backup file |
+| `ServerStore` | several devices | on your server. Asks for news every 15 seconds. What was recorded waits in an outbox until the server has it |
 
-```js
-const pct = minsBehind(g, now) / elapsed;
-return pct >= 0.20 ? 'behind' : pct >= 0.10 ? 'watch' : 'on';
-```
+Asking every 15 seconds sounds old-fashioned next to a live connection. It works through every network and proxy, survives a phone that sleeps, and fits into the free plan of the host.
 
-Rationale: 10 minutes down after 40 minutes of play is a real problem;
-10 minutes down after 4 hours is noise. An absolute threshold would fire
-constantly on the last few holes, where accumulated drift is normal and
-nothing can be done about it anyway. A proportional threshold stays
-meaningful across the whole round.
+## The server
 
-Tradeoff accepted: early in a round the denominator is small, so the metric is
-twitchy for the first ~20 minutes. Mitigated by `elapsed <= 0 → idle`.
+One course, one small database, no dependencies. [server/app.js](server/app.js) is a function from a request to a response and knows nothing about where it runs. [server/follow.js](server/follow.js) follows groups by their trackers and phones, [server/phones.js](server/phones.js) looks after the phones of golfers. [server/node.js](server/node.js) runs it with Node and SQLite, [server/worker.js](server/worker.js) in a Durable Object at Cloudflare. The requests are in [docs/api.md](docs/api.md).
 
----
+People get a link with a random key after the `#`. The server stores only a hash of it. There are no passwords and no accounts. A golfer's phone gets a key that can only say where it is, and that is gone with the round. Those positions stay in memory and are never written to the database.
 
-## 5. Position provenance — the core design decision
+## Security
 
-The hardest question in the project was not "how do we track groups," it was:
+* A strict Content Security Policy: no code from anywhere else, no inline code.
+* Everything that comes from outside goes through `checkEvent()` and `checkCourse()`, which copy the known fields and drop the rest.
+* Text is always shown as text.
+* The files that the server gives out are on a short list.
 
-> **What do you display when you don't know where a group is?**
+## Maps
 
-A pro shop board that goes blank is useless. A board that silently guesses is
-worse than useless — it will get a marshal dispatched to the wrong hole, and
-after that happens twice nobody trusts the board again.
+Holes, greens and fairways come from OpenStreetMap. The app draws them itself, so there is no map service to pay for. The aerial photo comes from the US Geological Survey, which is why it exists only in the United States. The licence of the map data is not the licence of the program: see [courses/README.md](courses/README.md) and [demo/README.md](demo/README.md).
 
-Three options were considered:
+## Choices we would make again
 
-| Option | Problem |
-|---|---|
-| Show nothing without a GPS fix | Board is empty most of the time; unusable |
-| Show a projection, unlabelled | Indistinguishable from measurement; destroys trust on first bad dispatch |
-| **Show a projection, labelled with its provenance** | **Chosen** |
-
-So `position()` never returns a bare number. It returns a value *and* where
-that value came from:
-
-```js
-function position(g){
-  const t = trackerForGrp(g.id), src = trackerSource(g);
-  if (src === 'live')  return { hole: actHole(g), src: 'live'  };  // GPS fix
-  if (src === 'stale') return { hole: t.lastHole, src: 'stale',     // last known
-                                staleMin: t.staleMin };
-  return                      { hole: projHole(g), src: 'est'   };  // projection
-}
-```
-
-Three trust tiers: **live** (current GPS fix), **stale** (tracker silent >5 min,
-falling back to last known hole), **est** (no tracker — pure projection from
-tee time). The tier is surfaced everywhere the position is: tee sheet, course
-board, alerts, tooltips.
-
-### The consequence worth pointing at
-
-Provenance does not just decorate the UI — it **changes system behaviour**:
-
-```js
-// tighter threshold when both groups have live GPS
-const gapThr = (a,b) =>
-  (trackerSource(a) === 'live' && trackerSource(b) === 'live') ? 5 : 6;
-```
-
-The gap-closing alert fires at 5 minutes of separation when both positions are
-GPS-confirmed, and 6 minutes when either is estimated. **The system acts more
-decisively when it trusts its data more, and hedges when it doesn't.**
-
-Alert copy changes on the same signal: confirmed positions read
-*"Real position confirmed"*; estimated ones read *"Send marshal to verify"* —
-so the marshal knows whether to trust the hole number before walking out.
-
-Tradeoff: a one-minute threshold delta is a guess, not a calibrated number.
-With real deployment data it should be fit from observed false-alarm rates.
-It is currently an assumption, and marked as one.
-
-### A related decision: golfers never report position
-
-Position comes from course-owned hardware only. Golfers are never asked to run
-an app or share location. Two reasons: you cannot make round-completion depend
-on guests installing software, and it removes location privacy from the design
-space entirely.
-
----
-
-## 6. Why the position source is swappable
-
-`position()` is the **only** function in the codebase that knows where a
-position comes from. Everything downstream — alerts, the tee sheet, the map,
-the legend, cascade projection — consumes `{ hole, src }` and never touches the
-tracker table.
-
-Replacing the simulator with real GPS is therefore a change to one function:
-geofence a lat/lon fix against hole polygons, return the hole and mark it
-`live`. No alerting logic changes. That seam is the reason it was safe to build
-the logic before the hardware.
-
----
-
-## 7. Cascade projection
-
-The alert that matters most is not "a group is slow" but "here is what that
-costs":
-
-```
-Davis Corp — 28 min behind pace at Hole 7                      [Stale]
-At this pace: Johnson, Park family, Williams, Chen duo,
-McKee / Russell each risk ~22 min delay.
-```
-
-Computed by finding the slowest group, taking every group teeing off after it,
-and projecting the propagated delay. This converts a local symptom into the
-number that justifies sending a marshal.
-
----
-
-## 8. Preventive, not reactive
-
-Two layers of prediction, both aimed at acting *before* a round goes wrong.
-
-**Pre-round, from group attributes** — `riskScore()` scores first-timers,
-rental clubs, four-player groups, late arrivals, and walking groups. Surfaced
-at check-in with a suggested handover script.
-
-**Pre-round, from history** — the player database records, per player: average
-minutes/hole against target, consistency, last-five-round trend, behaviour
-tags, marshal dispatches, late arrivals, and no-shows.
-
-Risk here is deliberately **behavioural, not just pace**:
-
-```js
-pts += p.d >= 4.5 ? 5 : p.d >= 3 ? 3 : p.d >= 1.5 ? 2 : p.d >= 0.5 ? 1 : 0;
-pts += p.mar >= 3 ? 2 : p.mar >= 1 ? 1 : 0;                   // marshal callouts
-pts += p.late >= 2 ? 1 : 0;                                   // late arrivals
-pts += p.ns   >= 1 ? 1 : 0;                                   // no-shows
-pts += (p.c && p.c < 55) ? 1 : 0;                             // erratic
-// >= 5 High · >= 3 Elevated · >= 1 Watch
-```
-
-Two properties fall out of this, both deliberate:
-
-- A player at only **+1.7 min/hole can read High** if they have three marshal
-  callouts and two no-shows. Pace alone would miss them — and they are exactly
-  the player a marshal wants warning about.
-- **Mid-range pace needs corroboration.** +3.0 to +4.4 min/hole scores 3, which
-  is Elevated, not High. Being moderately slow is not on its own enough to flag
-  someone as a problem; some corroborating signal has to agree. Beyond +4.5
-  (roughly 80 minutes over an 18-hole round) pace stands on its own and scores
-  High unaided.
-
-The second property was **not** in the original model — see §9.
-
-Output is the **pre-round action queue**: players booked within 7 days who
-need a preventive touch, each with a specific instruction rather than a score.
-
----
-
-## 9. Engineering notes
-
-**The test suite caught a scoring flaw on its first run.** Writing assertions
-for `pdbRisk()`, I asserted that a player at +3.5 min/hole would classify as
-High. It returned Elevated. The test was right and my assumption was wrong:
-pace contributed at most 3 points while High required 5, so **no player could
-ever reach High on pace alone**, regardless of how slow they were. A golfer
-averaging +5.0 min/hole with an otherwise clean record — 90 minutes over across
-a round — was being classified as merely Elevated.
-
-It had gone unnoticed because in the seeded dataset very slow players almost
-always *also* had marshal callouts, so the corroborating points masked the gap.
-Fixed by making the pace contribution graduated, with a top tier at +4.5
-min/hole that scores 5 on its own. This is the clearest argument I have for
-writing the assertions earlier: the bug was invisible in the UI and obvious the
-moment the logic was stated as an expectation.
-
-
-**Determinism under a repainting clock.** The board re-renders every 30
-seconds. The course illustration places trees and bunkers pseudo-randomly —
-with `Math.random()` the entire course visibly reshuffled twice a minute.
-Fixed with a seeded generator keyed on hole index, so the drawing is identical
-across every render:
-
-```js
-const rnd = (i,k) => { const x = Math.sin(i*12.9898 + k*78.233) * 43758.5453;
-                       return x - Math.floor(x); };
-```
-
-**A latent wrong-data bug from stale coupling.** `buildConfirmStep()` — the
-check-in confirmation step — resolved its group via `golferGroupId`, a variable
-belonging to a different view. It defaulted to group 4, so the confirmation
-step could describe a group other than the one being checked in. Root cause was
-shared mutable view state across two surfaces. Found while removing the
-golfer-facing page; the variable turned out to be unused in that function and
-was deleted.
-
-**Coordinate mapping under letterboxing.** The course SVG scales with
-`preserveAspectRatio`, so the drawn box is not the element box. Naively mapping
-SVG units to screen pixels by element width put hole tooltips progressively off
-target at non-native aspect ratios. Corrected by deriving the actual drawn box
-from the scale factor and centring offsets.
-
-**Single source of truth.** The hole table was duplicated between `renderMap()`
-and the tooltip handler — two arrays that had to be edited in lockstep.
-Collapsed into one `COURSE_HOLES` constant.
-
----
-
-## 10. Known gaps and what I would do next
-
-Stated plainly, because they are the honest state of the project.
-
-- **No tests until late.** The pace functions are pure and trivially testable;
-  they should have had assertions from the start. Added as an in-page harness
-  (`?selftest=1`) rather than a toolchain, to keep the single-file property.
-- **No persistence.** The dispatch log does not survive a refresh.
-- **No auth.** Fine for a prototype, not for a pro shop.
-- **The hardware BOM needs a respec.** The design specified an **ESP32-C6**,
-  which has WiFi 6, BLE, and 802.15.4 — but **no LoRa and no cellular radio**.
-  WiFi does not exist in the middle of a fairway, so the current part cannot
-  deliver the connectivity the product assumes. Correct options are ESP32 +
-  SX1262, or STM32WL (integrated LoRa), or nRF9160 for LTE-M.
-- **The BOM cost estimate was wrong.** $9.50 was an early figure that did not
-  survive contact with a real parts list; GPS + MCU + e-ink + LiPo + enclosure
-  is realistically **$18–30** at prototype volume. Removed from the UI.
-- **Next milestone would not be hardware.** It would be phone-as-tracker:
-  `navigator.geolocation` POSTing to a backend, geofenced against hole
-  polygons. That exercises the genuinely hard software problem — mapping a
-  lat/lon fix to a hole number, disambiguating parallel fairways with sequence
-  constraints — with real satellite data and no fabrication. Hardware only
-  makes sense once that works.
-
----
-
-## 11. How this was built
-
-Written with AI assistance (Claude Code), which produced the majority of the
-implementation code. My own contribution was the parts that determine whether
-the software is correct and worth building:
-
-- **Domain modelling** — the pace matrix, what counts as a risk flag, the
-  decision that pace-of-play is a queueing problem and cascade cost is the
-  metric that matters.
-- **The provenance design** (§5) — that positions must carry their source, and
-  that confidence should feed back into alert thresholds.
-- **Product scope** — dropping the golfer-facing page entirely to sharpen the
-  product around the pro shop; removing unit pricing from an operational
-  screen; deciding golfers must never self-report position.
-- **Review and rejection** — auditing generated code against the model, which
-  is how the stale-coupling bug, the duplicated hole table, and the
-  non-deterministic repaint were found.
-- **Correcting my own errors** — the ESP32-C6 radio gap and the BOM cost were
-  both my mistakes, caught on review rather than by a reviewer.
-
-The judgment calls above are the substance of the project. The code is the
-easy part; deciding what the code should do, and being able to say why, is not.
+* **No build step.** A course that wants to change a word can do it in a text editor. In ten years the program will still run.
+* **Two libraries.** Preact and htm, less than 8 KB together when compressed, copied into the repository.
+* **Types without TypeScript files.** Comments with types, checked by `npm run check`.
+* **One font file.** Source Sans 3, stored here. No request to anybody else.

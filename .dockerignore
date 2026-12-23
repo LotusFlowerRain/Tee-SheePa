@@ -1,0 +1,13 @@
+# Everything stays out except what the server needs.
+*
+!package.json
+!index.html
+!round.html
+!sw.js
+!manifest.webmanifest
+!app
+!core
+!assets
+!demo
+!courses
+!server

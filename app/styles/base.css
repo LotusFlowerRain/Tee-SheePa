@@ -1,0 +1,254 @@
+/* Tokens, type and the few elements every screen is made of.
+   Colour carries meaning here: green is on pace, amber is falling behind, red
+   needs a visit, blue is waiting for somebody else. Everything else is quiet, and
+   what is normal has no box. The colour of a course is for the frame only.
+   Text is 12, 13, 14, 15, 16, 18, 21 or 25 px. Weight is 400 for text, 600 for
+   labels and names, 650 for headings and key numbers. */
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("../../assets/fonts/source-sans-3.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #18211d;
+  --ink-2: #51605a;
+  --ink-3: #66736d;
+  --page: #f3f5f4;
+  --card: #ffffff;
+  --subtle: #f8faf9;
+  --hover: #f0f4f2;
+  --line: #e1e6e3;
+  --line-2: #c8d1cc;
+  --field: #87948d; /* the border of a field, it has to be seen */
+  --seg: #ffffff;   /* the chosen part of a switch */
+
+  --side: #14322a;
+  --side-2: #1f463b;
+  --side-ink: #eef5f1;
+  --side-ink-2: #a5bcb2;
+  --brand: #8c1515;
+
+  --main: #1b6b50;
+  --main-2: #14543e;
+  --on-main: #ffffff;
+  --main-soft: #e2f0ea;
+
+  --ok: #1a7f57;      --ok-ink: #12633f;    --ok-soft: #e1f3ea;
+  --warn: #eda100;    --warn-ink: #7a4d00;  --warn-soft: #fdf0d3;
+  --warn-mark: #b87900; /* amber for small marks without a word in them */
+  --bad: #c2281c;     --bad-ink: #a11b11;   --bad-soft: #fbe5e2;
+  --info: #2563a8;    --info-ink: #1a4f8b;  --info-soft: #e3eef9;
+  --idle: #6b7772;    --idle-soft: #ebefed;
+  --on-warn: #221700;
+  --on-tone: #ffffff; /* text on --ok, --bad and --info */
+
+  --lift: 0 1px 2px rgb(20 50 42 / .06);
+  --float: 0 10px 38px rgb(20 40 34 / .20), 0 1px 3px rgb(20 40 34 / .12);
+  --r: 8px;
+  --r-s: 6px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e9efec;
+  --ink-2: #aab8b1;
+  --ink-3: #84938c;
+  --page: #0f1815;
+  --card: #17221e;
+  --subtle: #1a2622;
+  --hover: #1f2d28;
+  --line: #27352f;
+  --line-2: #3b4c45;
+  --field: #697a72;
+  --seg: #45584f;
+
+  --side: #0b1f19;
+  --side-2: #17392f;
+
+  --main: #2f9a74;
+  --main-2: #3bb088;
+  --on-main: #04130d;
+  --main-soft: #173529;
+
+  --ok: #37ab7b;      --ok-ink: #7fd8b0;    --ok-soft: #153528;
+  --warn: #eda100;    --warn-ink: #ffcf70;  --warn-soft: #3b2d0c;
+  --warn-mark: #eda100;
+  --on-tone: #04130d;
+  --bad: #e2574b;     --bad-ink: #ffa49b;   --bad-soft: #43201c;
+  --info: #5c9ade;    --info-ink: #a3ccf6;  --info-soft: #17304a;
+  --idle: #84938c;    --idle-soft: #25322d;
+
+  --lift: none;
+  --float: 0 12px 40px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .06);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { font: 400 15px/1.42 "Source Sans 3", "Segoe UI", system-ui, sans-serif; background: var(--page); color: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding: 64px 0 16px; }
+/* A browser picks an uneven mixture when it gets no Chinese font by name. */
+:lang(zh) body, :lang(zh) :is(button, input, select, textarea) { font-family: "Source Sans 3", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+body { margin: 0; min-height: 100dvh; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: 650; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 21px; letter-spacing: -.005em; }
+h2 { font-size: 16px; }
+h3 { font-size: 15px; }
+p { text-wrap: pretty; }
+a { color: var(--main); text-underline-offset: 2px; }
+table { border-collapse: collapse; }
+th { font-weight: 600; text-align: start; }
+svg { display: block; flex: none; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--ink-2); }
+.small { font-size: 13px; }
+.strong { font-weight: 600; }
+.stack { display: grid; gap: var(--s3); align-content: start; }
+.row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.spread { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.num { text-align: end; }
+
+/* Buttons. An action keeps the same words from the button to the confirmation. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  min-height: 34px; padding: 5px 13px; border: 1px solid var(--line-2); border-radius: var(--r-s);
+  background: var(--card); color: var(--ink); font: inherit; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
+  box-shadow: var(--lift); transition: background-color .1s, border-color .1s;
+}
+.btn:hover { background: var(--hover); border-color: var(--ink-3); }
+.btn:active { background: var(--line); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
+.btn.main:hover { background: var(--main-2); border-color: var(--main-2); }
+.btn.quiet { background: none; border-color: transparent; box-shadow: none; color: var(--ink-2); }
+.btn.quiet:hover { background: var(--hover); color: var(--ink); }
+.btn.danger { color: var(--bad-ink); }
+/* The last step of something that cannot be taken back, only inside a dialog. */
+.btn.danger.main { background: var(--bad); border-color: var(--bad); color: var(--on-tone); } .btn.danger.main:hover { background: var(--bad); border-color: var(--ink); }
+.btn.small { min-height: 28px; padding: 2px 9px; font-size: 14px; }
+.btn.icon { padding: 0; width: 34px; }
+.btn.icon.small { width: 28px; }
+.link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Form fields: label above, hint below, error in place of the hint. */
+.field { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.field > label, .label { font-weight: 600; font-size: 14px; }
+.hint { color: var(--ink-2); font-size: 13px; }
+.field .error, .error { color: var(--bad-ink); font-size: 14px; }
+input, select, textarea {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--field); border-radius: var(--r-s);
+  min-height: 34px; padding: 4px 10px; width: 100%; min-width: 0;
+}
+input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
+textarea { min-height: 120px; resize: vertical; line-height: 1.5; padding-block: 8px; }
+input[type="checkbox"], input[type="radio"] { width: 17px; min-height: 17px; height: 17px; margin: 0; accent-color: var(--main); flex: none; }
+input[type="color"] { padding: 3px; width: 52px; }
+input:hover, select:hover, textarea:hover { border-color: var(--ink-2); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--info); outline-offset: 0; border-color: transparent; border-radius: var(--r-s); }
+input:user-invalid, input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--bad); }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check > input { margin-top: 2px; }
+
+/* One switch between a few choices. */
+.choice { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--idle-soft); }
+.choice button { border: 0; border-radius: 5px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); padding: 3px 11px; min-height: 28px; cursor: pointer; white-space: nowrap; }
+.choice button:hover { color: var(--ink); }
+.choice button[aria-pressed="true"], .choice button[aria-checked="true"] { background: var(--seg); color: var(--ink); box-shadow: 0 1px 2px rgb(20 50 42 / .18); }
+
+/* A state in words, with the sign it has on the map. What is normal has no box:
+   a full board stays calm, and the one group that matters stands out. */
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 7px; border-radius: 4px; font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; background: var(--idle-soft); color: var(--ink-2); }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--idle); }
+.chip.ok, .chip:not(.ok, .warn, .bad, .info, .plain) { background: none; padding-inline: 0; color: var(--ink-2); font-weight: 400; }
+.chip.ok::before { background: var(--ok); } .chip:not(.ok, .warn, .bad, .info, .plain)::before { content: none; }
+.chip.warn { background: var(--warn-soft); color: var(--warn-ink); } .chip.warn::before { background: var(--warn-mark); }
+.chip.bad { background: var(--bad-soft); color: var(--bad-ink); } .chip.bad::before { width: 6px; height: 6px; margin-inline: 2px 3px; background: var(--bad); box-shadow: 0 0 0 1.5px var(--bad-soft), 0 0 0 3px var(--bad); }
+.chip.info { background: var(--info-soft); color: var(--info-ink); } .chip.info::before { height: 9px; border-radius: 0; background: linear-gradient(90deg, var(--info) 0 2.5px, transparent 2.5px 4.5px, var(--info) 4.5px); }
+.chip.plain::before { content: none; } .chip.plain { padding-inline: 7px; }
+
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 0 8px 0 16px; min-height: 46px; border-bottom: 1px solid var(--line); }
+.panel-body { padding: 14px 16px 16px; }
+.note { background: var(--subtle); border: 1px solid var(--line); color: var(--ink); border-radius: var(--r-s); padding: 8px 12px; }
+.note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.note.warn { background: var(--warn-soft); border-color: transparent; }
+.note.bad { background: var(--bad-soft); border-color: transparent; }
+
+/* Plain data tables. */
+.table { width: 100%; }
+.table th { font-size: 13px; color: var(--ink-2); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--subtle); white-space: nowrap; }
+.table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: 0; }
+.table tbody tr.go { cursor: pointer; }
+.table tbody tr.go:hover { background: var(--hover); }
+.table .num { text-align: end; }
+.scroll-x { overflow-x: auto; }
+
+/* Dialogs and the drawer use the browser's own <dialog>. */
+dialog { color: inherit; border: 0; padding: 0; background: var(--card); box-shadow: var(--float); }
+dialog::backdrop { background: rgb(12 26 20 / .38); } dialog.side::backdrop { background: rgb(12 26 20 / .16); }
+dialog.box { border-radius: 10px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; }
+dialog.box.narrow { width: min(440px, calc(100vw - 24px)); }
+dialog.box.wide { width: min(860px, calc(100vw - 24px)); }
+dialog.side { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(468px, 100vw); overflow: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.side[open] { animation: slide-in .16s ease-out; }
+  dialog.box[open] { animation: pop-in .12s ease-out; }
+}
+@keyframes slide-in { from { transform: translateX(32px); opacity: 0; } }
+@keyframes pop-in { from { transform: translateY(6px); opacity: 0; } }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 12px 12px 12px 20px; position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); z-index: 2; }
+.dialog-head h2 { font-size: 18px; }
+.dialog-body { padding: 18px 20px 24px; display: grid; gap: 18px; }
+/* First the way back, then the action, at the right and always in sight. */
+.dialog-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); margin: 4px -20px -24px; padding: 12px 20px; background: var(--card); border-top: 1px solid var(--line); }
+
+/* Small menus use the popover attribute. */
+.menu { margin: 0; padding: 5px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: inherit; box-shadow: var(--float); min-width: 200px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; }
+.menu button { display: flex; width: 100%; gap: 10px; align-items: center; border: 0; background: none; font: inherit; color: inherit; text-align: start; padding: 7px 10px; border-radius: 5px; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); }
+.menu button svg { color: var(--ink-3); }
+
+.toasts { position: fixed; inset: auto 0 calc(20px + env(safe-area-inset-bottom)) 0; display: grid; justify-items: end; gap: 8px; pointer-events: none; z-index: 60; border: 0; background: none; padding: 0 24px; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; background: #18211d; color: #fff; padding: 8px 8px 8px 16px; border-radius: var(--r); box-shadow: var(--float); max-width: calc(100vw - 24px); min-height: 42px; }
+.toast button { background: rgb(255 255 255 / .12); border: 0; font: inherit; font-weight: 600; color: #fff; padding: 4px 11px; border-radius: 5px; cursor: pointer; }
+.toast button:hover { background: rgb(255 255 255 / .22); }
+
+.empty { display: grid; justify-items: center; text-align: center; gap: var(--s3); padding: var(--s7) var(--s4); color: var(--ink-2); max-width: 46ch; margin-inline: auto; }
+.empty h2 { color: var(--ink); }
+
+@media (max-width: 760px) {
+  html { font-size: 16px; }
+  /* Below the bar with "Stop play", which has to be free when lightning comes. */
+  .toasts { inset: calc(62px + env(safe-area-inset-top)) 0 auto 0; justify-items: center; padding: 0; } body:has(.demo) .toasts { top: calc(108px + env(safe-area-inset-top)); }
+  .toast button { min-height: 40px; padding: 4px 14px; white-space: nowrap; }
+  .btn { min-height: 46px; }
+  .btn.small { min-height: 38px; }
+  .btn.icon { width: 46px; }
+  .btn.icon.small { width: 38px; }
+  .choice button { min-height: 38px; }
+  input, select { min-height: 46px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-height: 22px; }
+  .menu button { padding: 12px; }
+  .dialog-foot { flex-wrap: wrap; } .dialog-foot > p { flex-basis: 100%; } .dialog-foot > .btn { flex: 1; }
+  dialog.side { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Rows of controls above a table or a chart. */
+.toolbar { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin-bottom: var(--s4); }
+.toolbar > .end { margin-inline-start: auto; display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.cols { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
+/* Until the first screen is there. The HTML files have it too, for the seconds before the first script. */
+.opening { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 160px; color: var(--ink-2); }
+/* Something is being looked for. */
+.spin { width: 14px; height: 14px; border: 2px solid var(--line-2); border-top-color: var(--main); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(1turn); } }

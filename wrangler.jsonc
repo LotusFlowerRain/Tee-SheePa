@@ -1,0 +1,14 @@
+// How Cloudflare runs the optional server. "Deploy to Cloudflare" reads this file, nothing has to be filled in.
+{
+  "name": "tee-sheepa",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // The app itself, .assetsignore says which files. Only the two paths run code and count as requests.
+  "assets": { "directory": ".", "run_worker_first": ["/api/*", "/track/*"] },
+  // Never rename this class: the data of the course belongs to it.
+  "durable_objects": { "bindings": [{ "name": "COURSE", "class_name": "CourseServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CourseServer"] }],
+  // Off, because the address of a tracker holds its secret and would end up in the logs.
+  "observability": { "enabled": false }
+}

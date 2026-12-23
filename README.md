@@ -1,67 +1,82 @@
-# Tee Sheet Pulse
+# Tee-SheePa
 
-Real-time pace-of-play management for semi-private and university golf courses.
+**A free pace-of-play board for golf courses. It finds the group that holds everybody up, not the groups stuck behind it.**
 
-**[▶ Open the live dashboard](https://lotusflowerrain.github.io/tee-sheet-pulse/)**
-· [Run the self-test](https://lotusflowerrain.github.io/tee-sheet-pulse/?selftest=1)
-(40 assertions against the pace logic)
-· [Architecture & data flow](ARCHITECTURE.md)
+**[Try the demo](https://lotusflowerrain.github.io/Tee-SheePa/)**, [set up your course](https://lotusflowerrain.github.io/Tee-SheePa/#/start), or read the [guide for courses](docs/guide.md).
 
-> GitHub shows `index.html` as source. Use the link above to actually run it —
-> or clone and open `index.html` in a browser. No build step, no dependencies.
+![The live board: key numbers, the course from above with every group on it, and where to send a marshal](docs/images/live-board.webp)
 
-Built for CEE 250 / MS&E 265 (Feature Flow), Stanford, Spring 2026.
+On a busy day half of the groups are late. Most of them are late because somebody in front of them is slow. If you send a marshal to the wrong one, you annoy the people who have been waiting all morning, and nothing gets faster.
 
----
+Tee-SheePa treats the course as what it is, a queue. For every group it separates the minutes lost through **slow play** from the minutes lost **waiting**, and tells you the one place where a visit helps:
 
-## What this is
+> **Hole 9. Davis Corp is holding up play.** 23 min behind through slow play. Holes 10 and 11 are open in front of them. 3 groups are waiting behind. If nothing changes, 32 groups finish about 19 min later.
 
-A pro shop board that treats pace-of-play as a **queueing problem**: the cost of
-a slow group is not local, it is every group behind them. So the thing worth
-alerting on is not "this group is slow," it is "this group is about to make five
-other groups slow."
+Send somebody there, and the line clears. An hour of the demo in eleven seconds:
 
-Three views, all driven by the same pace model.
+![A marshal is sent to hole 9, the group catches up, and the waiting groups behind it start to move](docs/images/send-a-marshal.webp)
 
-### Live Tee Sheet
+## What you get
 
-Pace status per group, gap and cascade alerts, tracker assignment, and a legend
-covering On Pace / Watch / Behind / Within 10 min / Alert.
+* **Live board.** Who is where, who waits, who is slow, when everybody will finish.
+* **Your real course.** More than 15,000 courses are built in, with their holes. In the United States with an aerial photo. Your logo and your color come from your own website, you only say yes.
+* **Golfers' own phones as GPS.** They scan a code in the pro shop, choose their tee time, and see how far it is to every green. You see each of them on the map. It ends with the round, and the position is deleted. No app, no account, no name.
+* **A screen for the marshal's phone.** Where to go, what to say, and one tap for each group on the way.
+* **Tee sheet.** Paste it from any program, or drop an Excel or CSV file. Print it for the clipboard.
+* **Radio line.** Somebody calls "fourteen is on seven green". You type `14 7 g`.
+* **Reports** that explain a day to a boss, a council or a member, and show what to change.
+* **A board for the television** in the bar, without names.
+* **Trackers, if you want them.** Old phones in the carts will do.
+* **English, Spanish and Chinese.**
 
-![Live Tee Sheet](docs/tee-sheet.png)
-
-### Course Board
-
-Illustrated course map with live group positions, colour-coded by pace.
-
-![Course Board](docs/course-board.png)
-
-### Player History
-
-A database of recorded pace behaviour per player, used to brief the marshal for
-preventive action *before* a player's next round.
-
-![Player History](docs/player-history.png)
-
----
-
-## Scope — what is real and what is simulated
-
-| Layer | Status |
+| | |
 |---|---|
-| Pace model, risk scoring, cascade projection, alert logic | **Real** — 40 assertions, `?selftest=1` |
-| Pro shop UI, all three views, check-in / check-out / dispatch | **Real** |
-| Player database (112 players) | **Real schema, synthetic rows** |
-| Group positions | **Simulated** — projected from tee time × target pace |
-| GPS clip hardware | **Not manufactured.** Designed in Fusion 360 |
-| Backend, persistence, auth | **None** — single static file, no network I/O |
+| ![Course map, with the details of a group beside it](docs/images/course-map.webp) | ![Reports](docs/images/reports.webp) |
+| ![Tee sheet](docs/images/tee-sheet.webp) | ![The board for guests on a television](docs/images/television.webp) |
 
-The alerting logic was designed first, against a deterministic simulator, so the
-position source could be swapped in later without the logic changing. The
-`position()` function is the only place that knows where a position came from —
-see [ARCHITECTURE.md §5–6](ARCHITECTURE.md).
+On phones: the marshal sees where to go and what to say. Golfers say yes for one round, and see how far it is to the green.
 
-The golfer-facing page was dropped; the product is the pro shop board.
+<img src="docs/images/marshal.webp" width="250" alt="The marshal's screen: where to go, what to say, and one tap for each group"> <img src="docs/images/golfer-1.webp" width="250" alt="The page for golfers says what is shared, with whom and until when"> <img src="docs/images/golfer-2.webp" width="250" alt="The page for golfers shows the distance to the front, the middle and the back of the green">
 
-Pro shop dashboard built with AI-assisted development (Claude Code); see
-[ARCHITECTURE.md §11](ARCHITECTURE.md) for the division of labour.
+## Start in three minutes
+
+1. Open **[the app](https://lotusflowerrain.github.io/Tee-SheePa/#/start)** on the computer in the pro shop.
+2. Type the name of your course.
+3. Paste today's tee sheet.
+
+That is all. No account, no contract, no hardware, nothing to install. Everything stays in your browser, and it works when the internet does not. The [guide](docs/guide.md) shows a normal day.
+
+Marshals on their own phones, golfers who share their position, or a second screen need [a small server](docs/hosting.md). It belongs to you, and it is free as well.
+
+## What it does not do
+
+It takes no bookings and no payments, it does not stop carts or guard the greens, and golfers do not have to install anything. It knows nothing about golfers that pace does not need, see [Privacy](docs/privacy.md).
+
+## How good is it?
+
+In 140 simulated days for each of eight cases, the usual rule "everybody who is 10 minutes over" blamed 14 to 19 waiting groups a day. Tee-SheePa blamed 0.1 to 1.1, and still found 87 to 97 percent of the slow ones. You can run the same days yourself with `npm run simulate`. How that was measured, where the numbers come from and where the engine can be wrong is in [How it finds the group](docs/pace-model.md).
+
+It has not been used on a real course yet. If you try it on yours, [tell us how it went](https://github.com/LotusFlowerRain/Tee-SheePa/issues). Above all when it blamed the wrong group.
+
+## Help
+
+You do not have to be a programmer. [CONTRIBUTING.md](CONTRIBUTING.md) lists what helps most. For the code, start with [ARCHITECTURE.md](ARCHITECTURE.md): plain JavaScript, no build step, two tiny libraries.
+
+```sh
+npm install
+npm test
+node scripts/serve.js   # http://localhost:4173
+```
+
+## Licence
+
+The program is free under the [MIT licence](LICENSE). You may use it, change it and sell it.
+
+Not covered by it:
+
+* Map data in [courses/](courses/README.md) and [demo/course.js](demo/README.md): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.
+* Aerial photos: US Department of Agriculture and US Geological Survey, public domain.
+* The font [Source Sans 3](assets/fonts/OFL.txt): SIL Open Font License. [Preact and htm](app/vendor/LICENSES.txt): their own licences.
+* The name and the logo of Stanford in the demo are trademarks of Stanford University. This project is not affiliated with Stanford University or endorsed by it.
+
+The first version was made for the course CEE 250 / MS&E 265 (Feature Flow) at Stanford in spring 2026.

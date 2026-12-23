@@ -1,0 +1,23 @@
+/* The page for golfers: large, few words, readable in the sun. */
+body { background: var(--page); }
+@supports (color: oklch(from red l c h)) { .tint { --side: oklch(from var(--brand) .28 min(c, .07) h); } }
+.tint { --brand: #175e54; }
+.round { min-height: 100dvh; display: flex; flex-direction: column; font-size: 17px; }
+.round header { background: var(--side); color: #fff; display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 18px 14px; font-size: 18px; }
+.round header img { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; } .round header span { margin-inline-start: auto; font-size: 14px; opacity: .8; }
+.round main { width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; }
+.round .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 18px; display: grid; gap: 14px; }
+.round h1 { font-size: 24px; line-height: 1.2; text-wrap: balance; } .round .btn { min-height: 48px; font-size: 17px; } .round .btn.big { min-height: 56px; font-size: 18px; } .round .btn.icon { width: 48px; }
+.round .center { text-align: center; } .round .small { font-size: 15px; }
+
+.times { display: grid; margin: 0 -18px -20px; } .times li { border-top: 1px solid var(--line); }
+.times button { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 0 18px; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; } .times b { font-size: 20px; } .times span { color: var(--ink-2); }
+.mine { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); } .mine b { color: var(--ink); font-size: 19px; } .mine .link { margin-inline-start: auto; color: var(--main); font-weight: 600; min-height: 32px; }
+.promises { display: grid; gap: 12px; } .promises li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; line-height: 1.35; } .promises svg { color: var(--main); margin-top: 2px; }
+
+.green .hole { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; } .green .hole p { color: var(--ink-2); }
+.far { display: grid; justify-items: center; text-align: center; color: var(--ink-2); } .far b { color: var(--ink); font-size: clamp(96px, 32vw, 148px); font-weight: 680; line-height: .95; letter-spacing: -.04em; } .far.none { padding: 34px 10px; }
+.green dl { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin: 0 -18px -20px; } .green dl div { display: flex; justify-content: center; align-items: baseline; gap: 10px; padding: 12px; } .green dl div + div { border-inline-start: 1px solid var(--line); } .green dt { color: var(--ink-2); } .green dd { font-size: 26px; font-weight: 650; }
+.state { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: baseline; font-weight: 600; } .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); } .state.warn i { background: var(--warn); } .state.quiet i { background: var(--ink-3); }
+.stopped { font-size: 20px; padding: 14px 18px; border-radius: 12px; }
+.done { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok-ink); }

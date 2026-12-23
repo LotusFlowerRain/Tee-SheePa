@@ -1,0 +1,35 @@
+/* The course's own devices. Labels and states are large enough to read from the other side of the counter. */
+.stats.tracker-stats { grid-template-columns: repeat(5, 1fr); }
+.tracker-note { margin-bottom: var(--s4); }
+.tracker-part { margin-bottom: var(--s5); }
+.tracker-part > h2 { margin-bottom: 10px; } .tracker-part > h2 .muted { font-weight: 400; }
+.tracker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: var(--s3); }
+.tracker-tile { display: grid; gap: 5px; padding: 11px 8px 8px 14px; }
+.tracker-tile.bad { border-color: var(--bad); }
+.tracker-top { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding-inline-end: 6px; }
+.tracker-top h3 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tracker-battery { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
+.tracker-battery i { position: relative; width: 30px; height: 14px; border: 1.5px solid var(--ink-3); border-radius: 3.5px; padding: 1.5px; margin-inline-end: 2px; }
+.tracker-battery i::after { content: ""; position: absolute; inset-block: 3px; right: -4px; width: 2.5px; background: var(--ink-3); border-radius: 0 1.5px 1.5px 0; }
+.tracker-battery b { display: block; height: 100%; min-width: 2px; background: var(--ink-2); border-radius: 1.5px; }
+.tracker-battery.low { color: var(--bad-ink); } .tracker-battery.low b { background: var(--bad); } .tracker-battery.low i { border-color: var(--bad); } .tracker-battery.low i::after { background: var(--bad); }
+.tracker-who { min-height: 21px; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
+.tracker-who .link { font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .tracker-who small, .tracker-end small { font-size: 13px; color: var(--ink-2); }
+.tracker-end { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 28px; } .tracker-end > span { display: flex; gap: 2px; align-items: center; }
+.tracker-grid { align-items: start; } .tracker-tile { position: relative; } .tracker-who .btn { margin-inline-start: auto; }
+/* Where there is a pointer, the button waits for it and takes no room from the name. */
+@media (hover: hover) { .tracker-who .btn { position: absolute; right: 8px; bottom: 7px; opacity: 0; background: var(--card); } .tracker-tile:is(:hover, :focus-within) .btn { opacity: 1; } }
+
+.tracker-intro { max-width: 720px; padding: 22px 24px 24px; display: grid; gap: 14px; justify-items: start; }
+.tracker-intro h2 { font-size: 18px; } .tracker-intro h3 { margin-top: 4px; }
+.tracker-intro ul { display: grid; gap: 14px; margin-bottom: 6px; } .tracker-intro li { display: grid; grid-template-columns: 20px 1fr; gap: 14px; } .tracker-intro li svg { color: var(--main); margin-top: 1px; } .tracker-intro li p { color: var(--ink-2); }
+
+@media (max-width: 1240px) {
+  .stats.tracker-stats > div:nth-child(n) { border-top: 0; border-inline-start: 1px solid var(--line); } .stats.tracker-stats > div:first-child { border-inline-start: 0; }
+}
+@media (max-width: 760px) {
+  .stats.tracker-stats { grid-template-columns: repeat(6, 1fr); }
+  .stats.tracker-stats > div { grid-column: span 2; } .stats.tracker-stats > div:nth-child(n+4) { grid-column: span 3; border-top: 1px solid var(--line); } .stats.tracker-stats > div:nth-child(4) { border-inline-start: 0; }
+  .stats.tracker-stats p { white-space: normal; }
+  .tracker-grid { grid-template-columns: 1fr; gap: 8px; }
+}
