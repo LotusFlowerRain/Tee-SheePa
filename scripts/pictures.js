@@ -25,7 +25,7 @@ const PICTURES = [
   ['reports', '#/reports', { width: 1240, height: 1290 }, async p => { await pause(p); await p.getByText('What to change').waitFor(); }],
   ['television', '#/tv', { width: 1920, height: 1080 }],
   ['pace-table', '#/live', DESK, pause, '.groups'],
-  ['setup', '#/start', { width: 1200, height: 800 }, async p => { // a real course, with its shapes from the public map server
+  ['setup', '#/start', { width: 1200, height: 880 }, async p => { // a real course, with its shapes from the public map server
     await p.getByLabel('Search for a course by name or town').fill('pasatiempo');
     await p.locator('.start-places button').first().click();
     await p.getByRole('heading', { name: 'Check the holes' }).waitFor({ timeout: 40_000 });

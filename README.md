@@ -98,7 +98,7 @@ It takes no bookings and no payments, it does not stop carts or guard the greens
 This section is for programmers. The heart of it is about 800 lines of plain JavaScript in [core/queue.js](core/queue.js) and [core/pace.js](core/pace.js). Everything else feeds them or draws what they say.
 
 ```mermaid
-flowchart LR
+flowchart TD
   A[Tee sheet] --> L[(List of events)]
   B[Marshal, starter,<br>radio line] --> L
   C[Golfers' phones,<br>trackers] --> G[Which hole<br>is this point on?]
