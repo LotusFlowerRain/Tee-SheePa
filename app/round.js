@@ -3,7 +3,7 @@
 // account, no name. While the page is closed or the screen is off, nothing is sent.
 // @ts-check
 import { clock, flow, listed, n, said, t, useLanguage } from './lang.js';
-import { Icon, cx, html, render, useEffect, useMemo, useRef, useState } from './ui.js';
+import { Icon, cx, html, render, useEffect, useLayoutEffect, useMemo, useRef, useState } from './ui.js';
 import { Walk } from './walk.js';
 
 /** @typedef {import('../core/types.d.ts').OpenTime} OpenTime */
@@ -18,6 +18,8 @@ import { Walk } from './walk.js';
 const HELD = 'tee-sheepa:round';
 /** After this long the server has forgotten every phone of that day. */
 const DAY = 24 * 60 * 60_000;
+/** Milliseconds between two tries to have the last position deleted. */
+const TRY_AGAIN = 3000;
 /** Milliseconds until the server is asked again whether the round is over, when the clock of the phone says so. */
 const ASK_AGAIN = 10 * 60_000;
 /** The same for a browser that keeps nothing, as long as the page is open. Without the key nobody could have the position deleted. @type {Held|null} */
@@ -153,10 +155,18 @@ function App({ api, wanted }) {
     setTimes(null);
     if (await stop()) void load(); else setEnd('stopping');
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (end !== 'stopping') return;
-    const again = async () => { const h = held.read(); if (!h || await leave(h.key)) setEnd('stopped'); };
-    const timer = setInterval(again, 20_000);
+    let busy = false;
+    const again = async () => {
+      if (busy) return;
+      busy = true;
+      const h = held.read();
+      if (!h || await leave(h.key)) setEnd('stopped');
+      busy = false;
+    };
+    // The first request after "online" often fails, because the phone is still connecting.
+    const timer = setInterval(again, TRY_AGAIN);
     addEventListener('online', again);
     return () => { clearInterval(timer); removeEventListener('online', again); };
   }, [end]);

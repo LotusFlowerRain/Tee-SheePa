@@ -460,6 +460,20 @@ test('pauses grow to a minute while the server does not answer', async () => {
   assert.equal(server.requests.length - before, 15);
 });
 
+test('after a long time without a signal the notes go out within seconds, also when the first try fails', async () => {
+  const server = fakeServer(), phone = await remote('sam');
+  server.offline = true;
+  phone.record(seen('a'));
+  await pass(600);
+  assert.equal(phone.health.state, 'waiting');
+  // The phone says that it is online, but the first request still fails.
+  win.dispatchEvent(new Event('online'));
+  await settle();
+  server.offline = false;
+  await pass(3);
+  assert.deepEqual([server.log[DAY]?.length, phone.health.state], [1, 'ok']);
+});
+
 test('an answer that never arrives does not lose or double an entry', async () => {
   const server = fakeServer(), db = memoryDb();
   const phone = await remote('sam', db);

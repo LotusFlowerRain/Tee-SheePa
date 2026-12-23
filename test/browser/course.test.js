@@ -216,10 +216,14 @@ test('a manager, a marshal on a phone, and a television share one server', async
   await second.getByRole('button', { name: 'Share my position' }).click();
   await second.getByText('The pro shop sees your group on hole 1.').waitFor();
   // Golfers decide when it ends, also without a signal. Then the page says the truth and does it later.
+  // The first request after the signal is back often fails, and must not cost the golfer a long wait.
   for (const [context, page] of /** @type {const} */ ([[golfer, own], [strict, second]])) {
+    let fails = 0;
+    await page.route('**/api/round', route => (route.request().method() === 'DELETE' && fails-- > 0 ? route.abort() : route.fallback()));
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Stop sharing' }).click();
     await page.getByText('Nothing more is sent. Your last position is deleted as soon as there is a signal').waitFor();
+    fails = 1;
     await context.setOffline(false);
     await page.getByText('Your position is deleted.').waitFor();
   }

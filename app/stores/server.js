@@ -117,7 +117,8 @@ export class ServerStore extends Store {
   #timer;
   #closed = false;
   #onVisibility = () => { if (!document.hidden || this.#unsent.length) void this.sync(); };
-  #onOnline = () => { void this.sync(); };
+  /** The first request after this event often fails, because the phone is still connecting. Then the next one comes soon, and not after the long pause of before. */
+  #onOnline = () => { this.#failures = 0; void this.sync(); };
 
   /** @param {{address: string, key: string, db?: Db}} options address is '' when the page came from the server itself */
   constructor({ address, key, db }) {
