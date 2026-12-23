@@ -27,7 +27,7 @@ npm run test:browser  # the app in Chrome. With BROWSER=webkit or BROWSER=firefo
 npm run simulate      # how often the engine points at the right group
 ```
 
-[ARCHITECTURE.md](ARCHITECTURE.md) shows where things are and why.
+[ARCHITECTURE.md](../docs/ARCHITECTURE.md) shows where things are and why.
 
 ## What we care about
 
@@ -40,4 +40,4 @@ npm run simulate      # how often the engine points at the right group
 
 Texts in the app go through `t('A whole sentence with {values}', { values })`. Please do not glue sentences together from pieces, other languages cannot do that.
 
-By sending a pull request you agree that your work is published under the [MIT licence](LICENSE).
+By sending a pull request you agree that your work is published under the [MIT licence](../LICENSE).

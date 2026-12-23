@@ -136,4 +136,4 @@ Without a server, everything is in the browser of this one computer. A helpful c
 
 **The board called the wrong group.** Please [tell us](https://github.com/LotusFlowerRain/Tee-SheePa/issues/new?template=wrong-call.yml). That is the one thing it must not do.
 
-**Can we have it in our language?** English, Spanish and Chinese are there. [Others are welcome](../CONTRIBUTING.md).
+**Can we have it in our language?** English, Spanish and Chinese are there. [Others are welcome](../.github/CONTRIBUTING.md).

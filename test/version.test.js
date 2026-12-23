@@ -8,7 +8,7 @@ const read = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import
 test('the version is the same everywhere', () => {
   const { version } = JSON.parse(read('package.json'));
   assert.match(read('app/app.js'), new RegExp(`VERSION = '${version}'`));
-  assert.match(read('CHANGELOG.md'), new RegExp(`^## ${version}$`, 'm'));
+  assert.match(read('docs/CHANGELOG.md'), new RegExp(`^## ${version}$`, 'm'));
 });
 
 test('the page for golfers names all its files, so that a phone with a weak signal loads them together', () => {
@@ -26,11 +26,11 @@ test('the page for golfers names all its files, so that a phone with a weak sign
 test('texts keep to the rules: no long dashes, no exclamation marks', async () => {
   const { sentences } = await import('../scripts/words.js');
   assert.deepEqual(sentences().filter(s => /[\u2013\u2014!]/.test(s)), []);
-  for (const f of ['README.md', 'ARCHITECTURE.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/hosting.md', 'docs/trackers.md', 'docs/privacy.md', 'docs/pace-model.md', 'docs/api.md']) assert.doesNotMatch(read(f), /[\u2013\u2014]/, f);
+  for (const f of ['README.md', 'docs/ARCHITECTURE.md', '.github/CONTRIBUTING.md', 'docs/guide.md', 'docs/hosting.md', 'docs/trackers.md', 'docs/privacy.md', 'docs/pace-model.md', 'docs/api.md']) assert.doesNotMatch(read(f), /[\u2013\u2014]/, f);
 });
 
 test('links between the documents lead somewhere', () => {
-  for (const f of ['README.md', 'ARCHITECTURE.md', 'CONTRIBUTING.md', 'docs/guide.md', 'docs/hosting.md', 'docs/trackers.md', 'docs/privacy.md', 'docs/pace-model.md', 'docs/api.md', 'demo/README.md', 'courses/README.md']) {
+  for (const f of ['README.md', 'docs/ARCHITECTURE.md', '.github/CONTRIBUTING.md', 'docs/guide.md', 'docs/hosting.md', 'docs/trackers.md', 'docs/privacy.md', 'docs/pace-model.md', 'docs/api.md', 'demo/README.md', 'courses/README.md']) {
     for (const [, link] of read(f).matchAll(/\]\((?!https?:|#)([^)#]+)(?:#[^)]*)?\)/g)) assert.ok(readFileSync(new URL(link, new URL(`../${f}`, import.meta.url))).length >= 0, `${f}: ${link}`);
   }
 });

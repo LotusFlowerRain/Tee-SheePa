@@ -35,7 +35,7 @@ sw.js               keeps the app on the device
 
 ## A day is a list of events
 
-Nothing is ever changed or deleted. Every action adds an event such as "group 12 was seen on hole 7 at 10:42". The state of the day is worked out from the list each time ([core/day.js](core/day.js)).
+Nothing is ever changed or deleted. Every action adds an event such as "group 12 was seen on hole 7 at 10:42". The state of the day is worked out from the list each time ([core/day.js](../core/day.js)).
 
 That one decision gives us four things:
 
@@ -60,11 +60,11 @@ flowchart LR
   P --> S[Screens]
 ```
 
-`readBoard(course, day, live, now)` turns the state of a day into everything a screen shows. It is a pure function: the same input gives the same board, on every device, in every test. A board with 50 groups takes a few milliseconds, so it is simply worked out again whenever something changes. [docs/pace-model.md](docs/pace-model.md) explains the engine.
+`readBoard(course, day, live, now)` turns the state of a day into everything a screen shows. It is a pure function: the same input gives the same board, on every device, in every test. A board with 50 groups takes a few milliseconds, so it is simply worked out again whenever something changes. [docs/pace-model.md](pace-model.md) explains the engine.
 
 ## Three places for the data
 
-Every screen reads from a store and writes with `store.record(event)`. It does not know which kind of store it is ([app/stores/base.js](app/stores/base.js)).
+Every screen reads from a store and writes with `store.record(event)`. It does not know which kind of store it is ([app/stores/base.js](../app/stores/base.js)).
 
 | Store | For | Keeps the data |
 |---|---|---|
@@ -76,7 +76,7 @@ Asking every 15 seconds sounds old-fashioned next to a live connection. It works
 
 ## The server
 
-One course, one small database, no dependencies. [server/app.js](server/app.js) is a function from a request to a response and knows nothing about where it runs. [server/follow.js](server/follow.js) follows groups by their trackers and phones, [server/phones.js](server/phones.js) looks after the phones of golfers. [server/node.js](server/node.js) runs it with Node and SQLite, [server/worker.js](server/worker.js) in a Durable Object at Cloudflare. The requests are in [docs/api.md](docs/api.md).
+One course, one small database, no dependencies. [server/app.js](../server/app.js) is a function from a request to a response and knows nothing about where it runs. [server/follow.js](../server/follow.js) follows groups by their trackers and phones, [server/phones.js](../server/phones.js) looks after the phones of golfers. [server/node.js](../server/node.js) runs it with Node and SQLite, [server/worker.js](../server/worker.js) in a Durable Object at Cloudflare. The requests are in [docs/api.md](api.md).
 
 People get a link with a random key after the `#`. The server stores only a hash of it. There are no passwords and no accounts. A golfer's phone gets a key that can only say where it is, and that is gone with the round. Those positions stay in memory and are never written to the database.
 
@@ -89,7 +89,7 @@ People get a link with a random key after the `#`. The server stores only a hash
 
 ## Maps
 
-Holes, greens and fairways come from OpenStreetMap. The app draws them itself, so there is no map service to pay for. The aerial photo comes from the US Geological Survey, which is why it exists only in the United States. The licence of the map data is not the licence of the program: see [courses/README.md](courses/README.md) and [demo/README.md](demo/README.md).
+Holes, greens and fairways come from OpenStreetMap. The app draws them itself, so there is no map service to pay for. The aerial photo comes from the US Geological Survey, which is why it exists only in the United States. The licence of the map data is not the licence of the program: see [courses/README.md](../courses/README.md) and [demo/README.md](../demo/README.md).
 
 ## Choices we would make again
 

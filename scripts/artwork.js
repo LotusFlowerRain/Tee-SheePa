@@ -45,7 +45,7 @@ const PHONE = `.phone { padding: 9px; border-radius: 42px; background: #10201a; 
 
 /** The opening picture. @param {(name: string) => string} shot  a picture as an address */
 export const hero = shot => page(`${GROUND}${PHONE}
-.ground { width: 1600px; height: 930px; } .window { left: 72px; top: 64px; width: 1330px; } .phone { position: absolute; right: 64px; top: 548px; width: 300px; }`,
+.ground { width: 1280px; height: 924px; } .window { left: 28px; top: 28px; width: 1180px; } .phone { position: absolute; right: 24px; top: 628px; width: 264px; }`,
 `<div class="ground">${courseLines()}<div class="window"><img src="${shot('live-board')}"></div>${phone(shot('golfer-2'))}</div>`);
 
 /** What chat programs show next to a link. @param {(name: string) => string} shot @param {string} icon */

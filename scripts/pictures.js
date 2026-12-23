@@ -19,7 +19,7 @@ const pause = (/** @type {Page} */ p) => p.getByRole('button', { name: 'Pause' }
 
 /** Name, address, size and what to do before the picture. @type {[string, string, {width: number, height: number}, ((p: Page) => Promise<unknown>)?, string?][]} */
 const PICTURES = [
-  ['live-board', '#/live', DESK, pause],
+  ['live-board', '#/live', { width: 1200, height: 840 }, pause],
   ['course-map', '#/map', DESK, async p => { await pause(p); await p.locator('[data-group]').first().click(); }],
   ['tee-sheet', '#/sheet', { width: 1120, height: 700 }, pause],
   ['reports', '#/reports', { width: 1240, height: 1290 }, async p => { await pause(p); await p.getByText('What to change').waitFor(); }],
@@ -50,7 +50,7 @@ if (unknown.length) throw new Error(`There is no picture ${unknown.join(', ')}`)
 const [app, chrome] = await Promise.all([startApp(), openChrome()]);
 try {
   await Promise.all(PICTURES.filter(([name]) => !only.length || only.includes(name)).map(async ([name, path, viewport, act, part]) => {
-    const page = await (await chrome.person({ viewport, deviceScaleFactor: viewport.width > 1500 ? 1 : 1.5, bypassCSP: true })).newPage();
+    const page = await (await chrome.person({ viewport, deviceScaleFactor: viewport.width > 1500 ? 1 : name === 'live-board' || name === 'golfer-2' ? 2 : 1.5, bypassCSP: true })).newPage();
     await page.goto(`${app.url}/${path}`);
     await page.locator('.mark, .sheet-row, .panel, .card').first().waitFor();
     await act?.(page);
@@ -59,7 +59,7 @@ try {
   }));
 
   await Promise.all(DRAWN.filter(([name]) => !only.length || only.includes(name)).map(async ([name, draw, part]) => {
-    const page = await (await chrome.person({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: name === 'preview' ? 1 : 1.5, bypassCSP: true })).newPage();
+    const page = await (await chrome.person({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: name === 'preview' ? 1 : name === 'hero' ? 2 : 1.5, bypassCSP: true })).newPage();
     await page.goto(`${app.url}/index.html`); // for the font
     await page.setContent(draw(), { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);

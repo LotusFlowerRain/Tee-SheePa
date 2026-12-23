@@ -1,6 +1,6 @@
-<div align="center">
+![The live board in the pro shop, with every group on the real course and the one place where a visit helps. In front of it a golfer's phone with the distance to the green.](docs/images/hero.webp)
 
-<img src="assets/icons/icon.svg" width="84" alt="">
+<div align="center">
 
 # Tee-SheePa
 
@@ -14,8 +14,6 @@
 ![English, Spanish, Chinese](https://img.shields.io/badge/languages-EN_ES_%E4%B8%AD%E6%96%87-1b6b50)
 
 </div>
-
-![The live board in the pro shop, with every group on the real course and the one place where a visit helps. In front of it a golfer's phone with the distance to the green.](docs/images/hero.webp)
 
 ## Late is not the same as slow
 
@@ -143,11 +141,11 @@ By default everything lives in the browser (IndexedDB, with a service worker for
 
 The files in this repository are the program. Two tiny libraries, Preact and htm, are copied in. Types are checked in comments. A course that wants to change a word can do it in a text editor.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) goes through the code, and [How it finds the group](docs/pace-model.md) through the model, its numbers and their sources.
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) goes through the code, and [How it finds the group](docs/pace-model.md) through the model, its numbers and their sources.
 
 ## Help
 
-You do not have to be a programmer. [CONTRIBUTING.md](CONTRIBUTING.md) lists what helps most. For the code you need Node 24.15 or newer:
+You do not have to be a programmer. [CONTRIBUTING.md](.github/CONTRIBUTING.md) lists what helps most. For the code you need Node 24.15 or newer:
 
 ```sh
 npm install
