@@ -51,7 +51,9 @@ flowchart LR
   A[Tee sheet] --> L[(List of events)]
   B[Marshal's notes] --> L
   C[Starter and shop] --> L
-  T[Trackers and golfers' phones] --> F[core/locate.js: which hole?] --> L
+  T[Trackers and golfers' phones] --> F[core/locate.js: which hole?]
+  F -->|hole reached| L
+  F -->|latest position, not in the list| Q
   L --> D[core/day.js: the state of the day]
   D --> Q[core/queue.js: play everybody forward]
   Q --> P[core/pace.js: who waits, who is slow, where would a visit help?]

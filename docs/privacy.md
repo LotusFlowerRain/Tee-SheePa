@@ -46,7 +46,7 @@ They decide it themselves, on their own phone, for one round.
 
 * The page says before the start what is shared, with whom and until when. Then the browser asks once more.
 * **Away from the course the position does not leave the phone.** The page works that out by itself, and the server does not take such a position either. While play is stopped, the page only asks once a minute whether it goes on.
-* **Only the latest position is kept.** There is no trail. A position is never written to a disk, so it is in no copy and in no backup. What stays is how long the group took for each hole, as with every other group.
+* **Only the latest position is kept.** A position is never written to a disk, so it is in no copy and in no backup. What stays in the log is when the group was on which hole and how far along it, usually once per hole. That is the same note a marshal would make. It belongs to the group and does not say whose phone it came from.
 * **It ends by itself** after the last hole, when the pro shop finishes the group, when the phone rests beside the course or is silent for an hour after the usual time of a round, and at the latest after not quite twice that time. When play was stopped, that time is added. The golfer can stop at any time. Then the position is deleted. Without a signal nothing more is sent, and the page deletes the last position as soon as the signal is back.
 * **The television gets no position.** It shows the hole of a group, as for every other group.
 * The page asks for no name, and it does not show who else plays. The pro shop sees "a phone of the 10:20 group".

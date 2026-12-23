@@ -1,6 +1,6 @@
 # How Tee-SheePa finds the group that holds everybody up
 
-Most boards colour every late group red. On a busy day that is half of the course, and most of those groups are late because they stand behind somebody else. Golfers who are told off for that remember it.
+Most boards colour every late group red. On a busy day that can be a large part of the course, and many of those groups are late because they stand behind somebody else. Golfers who are told off for that remember it.
 
 Tee-SheePa asks another question: **where would a visit help?** This page explains how it answers, what the numbers rest on, and where it can be wrong.
 
@@ -22,7 +22,7 @@ Every minute over the goal is put into one of two boxes:
 * **Waiting**: the group started a hole as soon as the one in front was out of range. It could not have been faster.
 * **Slow play**: there was room in front, and the time was lost anyway.
 
-Only slow play leads to a call. A group is called when it has lost 10 minutes or more that way and is not right behind another group. From 5 minutes it is worth an eye. Both limits can be changed in the settings.
+Only slow play gets a group called slow. That happens when it has lost 10 minutes or more that way and it is not right behind another group. From 5 minutes it is worth an eye. Both limits can be changed in the settings.
 
 Some things raise the bar, because a wrong call costs more than a late one:
 

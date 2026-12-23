@@ -203,7 +203,7 @@ const Consent = ({ group, tz, busy, error, onYes, onBack }) => html`
     <ul class="promises">
       <li><${Icon} name="map" /><span><b>${t('Only on the course.')}</b> ${t('Away from it, your position does not leave this phone.')}</span></li>
       <li><${Icon} name="clock" /><span><b>${t('Only for this round.')}</b> ${t('It ends by itself after the last hole. You can stop it at any time.')}</span></li>
-      <li><${Icon} name="trash" /><span><b>${t('No name and no trail.')}</b> ${t('Only your latest position is there, and it is deleted with the round. What stays is how long your group took for each hole.')}</span></li></ul>
+      <li><${Icon} name="trash" /><span><b>${t('No name, no exact trail.')}</b> ${t('Only your latest position is there, and it is deleted with the round. What stays is when your group was on which hole, and how far along it.')}</span></li></ul>
     ${error && html`<p class="note bad" role="alert">${error}</p>`}
     <button class="btn main big" type="button" disabled=${busy} onClick=${onYes}>${t('Share my position')}</button>
     <p class="small muted center">${t('You would rather not? Just close this page.')}</p></section>`;

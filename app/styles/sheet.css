@@ -27,7 +27,7 @@
 .sheet-table .carts { width: 100px; overflow: hidden; text-overflow: ellipsis; }
 .sheet-table .state { width: 200px; } .sheet-table .state .chip:is(.warn, .bad, .info) { margin-inline-start: -7px; }
 .sheet-table .off { width: 140px; }
-.sheet-table .clip { width: 96px; overflow: hidden; text-overflow: ellipsis; } .sheet-table .clip small { display: block; margin: 0; }
+.sheet-table .clip { width: 110px; overflow: hidden; text-overflow: ellipsis; } .sheet-table .clip small { display: block; margin: 0; }
 .sheet-table .act { width: 116px; padding-inline: 6px; }
 .sheet-table td.act > div { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
 .sheet-table .who { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
