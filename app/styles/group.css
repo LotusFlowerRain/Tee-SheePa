@@ -1,0 +1,18 @@
+/* The drawer with one group. */
+.lead { font-size: 16px; }
+.tally { display: grid; grid-template-columns: .6fr 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r); font-size: 13px; color: var(--ink-2); }
+.tally > div { padding: 9px 12px 10px; border-inline-start: 1px solid var(--line); } .tally > div:first-child { border: 0; }
+.tally b { display: block; font-size: 22px; font-weight: 650; line-height: 1.2; color: var(--ink); } .tally .own b { color: var(--bad-ink); } .tally .wait b { color: var(--info-ink); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--ink-2); } .facts dd { font-weight: 600; text-align: end; } .facts .link { color: var(--main); font-weight: 600; }
+.bars { display: grid; gap: 2px; align-items: end; height: 118px; }
+.bar-col { display: grid; justify-items: center; align-content: end; height: 100%; font-size: 12px; line-height: 1.2; }
+.bar-col i { width: 100%; max-width: 18px; } .bar-col i.own { background: var(--bad); } .bar-col i.wait { background: var(--info); margin-bottom: 1px; }
+.bar-col b { font-weight: 400; color: var(--ink-2); border-top: 1px solid var(--line-2); width: 100%; text-align: center; padding-top: 3px; } .bar-col span { color: var(--ink-2); margin-bottom: 2px; }
+.dot { width: 10px; height: 10px; border-radius: 2px; } .dot.own { background: var(--bad); } .dot.wait { background: var(--info); margin-inline-start: 10px; }
+.story li { display: grid; grid-template-columns: 66px 1fr auto; align-items: center; gap: 8px; min-height: 34px; border-top: 1px solid var(--line); } .story time { color: var(--ink-2); }
+.phones { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; } .phones-code { display: grid; grid-template-columns: 148px 1fr; gap: 14px; align-items: center; background: var(--subtle); border-radius: var(--r); padding: 12px; } .phones-code .settings-qr { width: 148px; height: 148px; background: #fff; border-radius: 6px; } .phones .link { justify-self: start; color: var(--bad-ink); }
+/* Beside the large map, in place of the list. */
+.beside .dialog-head { justify-content: flex-start; gap: 6px; padding: 8px 12px 8px 8px; } .beside .dialog-head h2 { font-size: 16px; } .beside .dialog-body { padding: 14px 16px 24px; gap: 16px; } .beside .facts { grid-template-columns: 1fr; } .beside .phones-code { grid-template-columns: 116px 1fr; } .beside .phones-code .settings-qr { width: 116px; height: 116px; }
+.group-act .btn.main { flex: 1 0 100%; }

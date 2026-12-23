@@ -1,0 +1,21 @@
+name: My tee sheet was not read correctly
+description: Every program writes its tee sheet in another way. Show us yours.
+labels: [tee sheet]
+body:
+  - type: input
+    id: system
+    attributes:
+      label: Which program does the tee sheet come from?
+      placeholder: foreUP, Club Caddie, Excel
+    validations: { required: true }
+  - type: textarea
+    id: rows
+    attributes:
+      label: The headings and two or three rows
+      description: Please replace all names, phone numbers and e-mail addresses with invented ones. Everybody can read this.
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What went wrong?

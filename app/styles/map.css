@@ -1,0 +1,88 @@
+/* The course map: quiet ground, loud groups. */
+.map { container-type: size; position: relative; overflow: hidden; min-width: 0; background: #eef1ed; height: 100%; min-height: 0; touch-action: pan-y; user-select: none; }
+.map.free { touch-action: none; }
+.map > svg { position: absolute; inset: 0; }
+.map .f { stroke: none; }
+.map .course { fill: #e6ece1; }
+.map .rough { fill: #dbe6d3; }
+.map .trees { fill: #b9d0ac; }
+.map .water { fill: #a5cde8; }
+.map .fairway { fill: #bfd9b0; }
+.map .tee { fill: #86bd74; }
+.map .green { fill: #7fbf73; }
+.map .bunker { fill: #f3e7c4; }
+.map .path { fill: none; stroke: #c5ccc0; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.map .building { fill: #c9cfc9; }
+.map .play { fill: none; stroke: #18211d; stroke-opacity: .45; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+/* Holes that are empty in front of a slow group, with the hatch of the pace table. */
+.map .gap { fill: none; stroke: var(--warn); stroke-width: 7; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
+.map.photo { background: #3d4436; } .map .fade { stop-color: #3d4436; }
+.map.photo .f { fill: none; }
+.map.photo .green { stroke: #fff; stroke-opacity: .75; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.map.photo .path { stroke: none; }
+.map.photo .play { stroke: #fff; stroke-width: 1.8; stroke-opacity: .9; stroke-dasharray: 1 5; stroke-linecap: round; }
+.map.photo image { filter: brightness(.92) saturate(.72); }
+
+.hole rect { fill: #fff; stroke: rgb(24 33 29 / .22); }
+.hole text { text-anchor: middle; font-size: 12px; font-weight: 650; fill: #18211d; }
+.hole.call rect { fill: var(--bad); stroke: #fff; } .hole.call text { fill: var(--on-tone); }
+
+/* A golfer's phone is a small dot, a group a circle. The colours are those of the states. */
+.mark, .phone-dot { --c: var(--ok); --t: var(--on-tone); cursor: pointer; outline: none; }
+.mark.warn, .phone-dot.warn { --c: var(--warn); --t: var(--on-warn); } .mark.bad, .phone-dot.bad { --c: var(--bad); } .mark.info, .phone-dot.info { --c: var(--info); }
+.phone-dot circle { fill: var(--c); stroke: #fff; stroke-width: 1.5; } .phone-dot .reach { fill-opacity: 0; stroke: none; } .phone-dot.on .reach { fill-opacity: .35; }
+.mark circle { fill: var(--c); stroke: #fff; stroke-width: 2; }
+.mark text { text-anchor: middle; font-size: 12px; font-weight: 650; fill: var(--t); letter-spacing: -.02em; }
+.mark.guess > circle:not(.ring) { fill: #fff; stroke: var(--c); stroke-dasharray: 4 2.5; } .mark.guess text { fill: #18211d; }
+.mark .ring { fill: var(--c); fill-opacity: .35; stroke: #fff; stroke-width: 2; }
+.mark:hover > circle:not(.ring), .mark:focus-visible > circle:not(.ring), .mark.picked > circle:not(.ring) { stroke: #18211d; stroke-dasharray: none; }
+.mark .sign circle { fill: #fff; stroke: none; } .mark .sign path { fill: none; stroke: #1a4f8b; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .mark .sign.bad path { stroke: #a11b11; }
+
+.tip { position: absolute; z-index: 5; width: 224px; background: var(--card); color: var(--ink); border-radius: var(--r-s); box-shadow: var(--float); padding: 10px 12px; pointer-events: none; font-size: 14px; }
+.tip strong { margin-inline-end: 6px; }
+.tip dl { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 7px 0 5px; } .tip dt { color: var(--ink-2); } .tip dd { font-weight: 600; text-align: end; }
+.map-tools { position: absolute; right: 10px; top: 10px; display: grid; gap: 4px; }
+.compass { position: absolute; left: 12px; bottom: 9px; display: flex; align-items: flex-end; gap: 8px; font-size: 12px; font-weight: 600; color: #18211d; }
+.compass svg path { fill: currentColor; } .compass svg text { font-size: 8px; font-weight: 650; text-anchor: middle; fill: currentColor; }
+.compass span { border: solid currentColor; border-width: 0 1.5px 1.5px; text-align: center; line-height: 15px; }
+.credit { position: absolute; right: 0; bottom: 0; background: rgb(255 255 255 / .82); color: #3b4742; font-size: 12px; line-height: 1.3; padding: 2px 7px; border-top-left-radius: 5px; display: flex; gap: 10px; }
+.credit a { color: inherit; text-decoration: none; } .credit a:hover { text-decoration: underline; }
+@container (max-width: 560px) { .compass { bottom: 28px; } .credit { font-size: 11px; gap: 7px; padding: 2px 5px; } }
+.map.photo .compass { color: #fff; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .6)); }
+[data-theme="dark"] .map.photo image { filter: brightness(.75) saturate(.75); }
+[data-theme="dark"] .credit { background: rgb(15 24 21 / .8); color: #aab8b1; }
+[data-theme="dark"] .map:not(.photo) {
+  background: #131d19;
+  .course { fill: #18251f; } .rough { fill: #1e3027; } .trees { fill: #1a2b22; } .fairway { fill: #2d4c38; } .tee { fill: #3d6648; } .green { fill: #569a61; }
+  .bunker { fill: #8f8460; } .path { stroke: #33443b; } .water { fill: #234a63; } .building { fill: #2b3833; } .play { stroke: #fff; stroke-opacity: .55; }
+  .compass { color: #e9efec; } .hole:not(.call) rect { fill: #0f1815; stroke: #84938c; } .hole:not(.call) text { fill: #e9efec; }
+}
+
+/* The map on the whole screen. */
+/* As high as the window, whatever stands above the map. */
+@media (min-width: 761px) { .work:has(> .page-map) { height: 100dvh; } .page-map { min-height: 0; } }
+.map-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 29vw, 372px); }
+.map-stage { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--card); }
+.map-switch { position: absolute; left: 12px; top: 12px; } .map-switch .choice { box-shadow: var(--float); }
+/* Below the map and not on it: on some courses there is a hole in that corner. */
+.map-key { display: flex; gap: 2px 14px; padding: 8px 16px; font-size: 13px; white-space: nowrap; flex-wrap: wrap; }
+.map-key li { display: flex; align-items: center; gap: 6px; } .map-key i { width: 12px; height: 12px; border-radius: 50%; }
+/* The same signs as on the map. */
+.map-key .ok { background: var(--ok); } .map-key .warn { background: var(--warn); } .map-key .bad { width: 8px; height: 8px; margin: 2px; background: var(--bad); box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--bad); }
+.map-key .info { width: 9px; height: 11px; border-radius: 0; background: linear-gradient(90deg, var(--info) 0 3px, transparent 3px 6px, var(--info) 6px); }
+.map-key .phone { width: 9px; height: 9px; background: var(--ink-2); } .map-key .guess { border: 1.5px dashed var(--ink-2); } .map-key .open { width: 20px; height: 8px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--warn) 0 2px, transparent 2px 7px); }
+.map-list { min-height: 0; background: var(--card); border-inline-start: 1px solid var(--line); overflow-y: auto; }
+.map-rows h2 { padding: 13px 16px 11px; position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); z-index: 1; }
+.map-rows button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.map-rows button:hover { background: var(--hover); } .map-rows button.picked { background: var(--main-soft); }
+.map-rows b { font-weight: 600; display: block; line-height: 1.25; } .map-rows small { color: var(--ink-2); font-size: 13px; } .map-rows .end { display: grid; justify-items: end; gap: 2px; }
+.hole-no { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; background: var(--idle-soft); font-weight: 650; }
+/* Where the map has little room, the switch stands below it as well. */
+@media (max-width: 1180px) {
+  .map-stage { grid-template-rows: minmax(0, 1fr) auto auto; }
+  .map-switch { position: static; grid-row: 2; padding: 8px 16px 0; } .map-switch .choice { box-shadow: none; }
+  .map-key { grid-row: 3; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+  .map-page { grid-template-columns: 1fr; grid-template-rows: 58vh auto; height: auto; } .map-list { overflow: visible; border: 0; }
+}

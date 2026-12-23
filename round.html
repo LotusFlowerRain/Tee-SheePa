@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Your round</title>
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#14322a">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app/styles/base.css">
+  <link rel="stylesheet" href="app/styles/round.css">
+  <script type="module" src="app/round.js"></script>
+  <!-- All files at once, and not one after the other: the first tee often has a weak signal. -->
+  <link rel="modulepreload" href="app/lang.js">
+  <link rel="modulepreload" href="app/ui.js">
+  <link rel="modulepreload" href="app/vendor/preact.js">
+  <link rel="modulepreload" href="app/vendor/hooks.js">
+  <link rel="modulepreload" href="app/vendor/htm.js">
+  <link rel="modulepreload" href="app/walk.js">
+  <link rel="modulepreload" href="core/geo.js">
+  <link rel="modulepreload" href="core/locate.js">
+  <link rel="modulepreload" href="core/course.js">
+  <link rel="modulepreload" href="core/time.js">
+  <link rel="modulepreload" href="core/round.js">
+</head>
+<body>
+  <div id="round"><div class="round"><header><strong>Tee-SheePa</strong></header><main><p class="opening"><i class="spin"></i></p></main></div></div>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+</body>
+</html>

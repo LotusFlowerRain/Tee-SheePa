@@ -1,0 +1,19 @@
+name: The board blamed the wrong group
+description: The most useful report there is. It makes the board better for every course.
+labels: [pace engine]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Who was called, and who was really the reason?
+      placeholder: At 10:40 the board called the 8:30 group on hole 7. They were stuck behind the 8:20 group, who had lost a ball.
+    validations: { required: true }
+  - type: checkboxes
+    id: how
+    attributes:
+      label: How did the board know where people were?
+      options:
+        - label: Trackers
+        - label: Golfers' phones
+        - label: Notes by a marshal
+        - label: Only tee times
