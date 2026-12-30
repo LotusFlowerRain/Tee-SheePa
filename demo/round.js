@@ -3,7 +3,7 @@
 // @ts-check
 import { planAround, pointAlong } from '../core/geo.js';
 import { foldDay } from '../core/day.js';
-import { openTimes, roundFor } from '../core/round.js';
+import { looseGroup, openTimes, roundFor } from '../core/round.js';
 import { DEMO_DAY, DEMO_START, makeDemo } from './day.js';
 import { atTime } from '../core/time.js';
 
@@ -15,9 +15,12 @@ export function demoRound(wanted) {
   const demo = makeDemo(), { course } = demo, now = atTime(DEMO_DAY, DEMO_START, course.tz), day = foldDay(demo.at(now, []).events);
   return {
     course,
-    times: openTimes(course, day, now).filter(t => t.id === wanted || t.tee > now - 60_000).slice(0, 6),
-    /** @param {string} id */
-    round: id => ({ ...roundFor(course, day.groups[id], [], now), start: Date.now() }),
+    time: openTimes(course, day, now).find(t => t.id === wanted) ?? null,
+    /** First without a group, as after every scan. A moment later the made-up pro shop has typed the name. @param {string} name @param {boolean} known */
+    round(name, known) {
+      const next = openTimes(course, day, now).find(t => t.id === wanted) ?? openTimes(course, day, now).find(t => t.tee > now + 60_000);
+      return { number: 23, name, ...roundFor(course, known && next ? day.groups[next.id] : looseGroup(course, now), [], now), start: Date.now() };
+    },
     /** Walks from the first tee on, and stands still for a moment before each shot. @param {import('../core/types.d.ts').Round} round @param {(fix: {at: number, point: import('../core/types.d.ts').LonLat, accuracy: number|null}) => void} take */
     watch(round, take) {
       const start = Date.now();

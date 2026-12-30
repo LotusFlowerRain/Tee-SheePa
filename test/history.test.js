@@ -27,7 +27,7 @@ function dayLog(day, { names = [], slow = -1, groups = 16, extra = [] } = {}) {
     const { enter } = truth[b.id];
     events.push({ at: b.tee - 600 * MINUTE, type: 'group.add', group: b.id, tee: b.tee, name: b.name, size: 4, mode: 'cart', route: 'ab' });
     events.push({ at: enter[0], type: 'group.start', group: b.id }, { at: enter[18], type: 'group.finish', group: b.id });
-    for (let i = 1; i < 18; i++) events.push({ at: enter[i], type: 'seen', group: b.id, i, part: 0, src: 'tracker' });
+    for (let i = 1; i < 18; i++) events.push({ at: enter[i], type: 'seen', group: b.id, i, part: 0, src: 'phone' });
   }
   return { day, truth, events: [...events, ...extra].map((e, k) => ({ id: `e${k}`, ...e })) };
 }

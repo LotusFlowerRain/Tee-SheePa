@@ -88,7 +88,7 @@ function play(course, path, luck, o = {}) {
   return { walk, end };
 }
 
-/** What a tracker makes of it. Its error wanders, it is not new for every point. @param {Walk} walk @param {ReturnType<typeof dice>} luck @param {number} every seconds @param {number} error metres */
+/** What a phone makes of it. Its error wanders, it is not new for every point. @param {Walk} walk @param {ReturnType<typeof dice>} luck @param {number} every seconds @param {number} error metres */
 function* points(walk, luck, every, error) {
   const keep = Math.exp(-every / 90), fresh = Math.sqrt(1 - keep * keep) * error;
   let x = luck.bell() * error, y = luck.bell() * error;
@@ -335,7 +335,7 @@ test('a group that skips a hole is found on the one after it', () => {
   assert.deepEqual([place.i, place.sure > 0.9], [2, true]);
 });
 
-test('a tracker that is handed out in the middle of a round finds its hole', () => {
+test('a phone that checks in in the middle of a round finds its hole', () => {
   const g = group(sideBySide(6, 60), [0, 1, 2, 3, 4, 5]);
   g.seen(0, [180, 370]);
   g.drive([180, 370], [180, 0]);
@@ -425,7 +425,7 @@ test('a state from before the course was changed is started afresh', () => {
   assert.equal(place.state.w.length, g.line.steps.length + 2);
 });
 
-test('a tracker left on overnight still gives an answer', () => {
+test('a page left open overnight still gives an answer', () => {
   const g = group(mapped([[[0, 0], [0, 370]], [[250, 370], [250, 0]]]), [0, 1]);
   g.seen(0, [0, 0]);
   g.drive([0, 0], [0, 370]);

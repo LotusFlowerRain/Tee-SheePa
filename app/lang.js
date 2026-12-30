@@ -1,4 +1,4 @@
-// Words. English is written in place, in the code: t('Send a marshal').
+// Words. English is written in place, in the code: t('Dispatch marshal').
 // A language file in app/lang/ maps those sentences to another language. What
 // it does not contain stays English, so a half-finished translation is usable.
 // @ts-check

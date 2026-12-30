@@ -91,7 +91,7 @@
 @media (max-width: 1100px) { .reports-pair { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .reports-lead { font-size: 16px; }
-  .reports-tools .choice { width: 100%; } .reports-tools .choice button { flex: 1; min-height: 40px; }
+  .reports-tools .choice { width: 100%; } .reports-tools .choice button { flex: 1; }
   .reports-day { width: 100%; } .reports-tools select { width: auto; flex: 1; } .reports-tools .end { width: 100%; margin: 0; } .reports-tools .end .btn { flex: 1; }
   .reports-pair.even { grid-template-columns: minmax(0, 1fr); }
   .reports-stats { grid-template-columns: 1fr 1fr; } .reports-stats > div:nth-child(odd) { border-inline-start: 0; } .reports-stats > div:nth-child(even) { border-inline-start: 1px solid var(--line); } .reports-stats > div:nth-child(n+3) { border-top: 1px solid var(--line); } .reports-stats p { white-space: normal; }
@@ -113,8 +113,8 @@
     --bad: #c2281c; --info: #2563a8; --ok: #1a7f57; --warn-soft: #eee; --warn-ink: #333; --float: none;
   }
   html { font-size: 12px; } .reports-advice { grid-template-columns: 1fr; }
-  :is(.players, .reports-rounds, .reports-days) thead th { position: static; } .chart-dots i, .tracker-battery b { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .players-each > div span, .tracker-tile .btn, .tracker-end .btn { display: none; } .players th, .players td { padding: 2px 8px; font-size: 10.5px; } .players tr, .tracker-tile { break-inside: avoid; } .tracker-grid { grid-template-columns: repeat(4, 1fr); }
+  :is(.players, .reports-rounds, .reports-days) thead th { position: static; } .chart-dots i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .players-each > div span { display: none; } .players th, .players td { padding: 2px 8px; font-size: 10.5px; } .players tr { break-inside: avoid; }
   .rail, .bar, .demo, .toolbar, .toasts, .skip, .reports .choice, .reports-find, .chart-tip, .chart-cross { display: none !important; }
   .frame { display: block; } .page { padding: 0; max-width: none; }
   .reports-print { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #000; } .reports-print img { height: 36px; } .reports-print strong { display: block; font-size: 17px; line-height: 1.2; }

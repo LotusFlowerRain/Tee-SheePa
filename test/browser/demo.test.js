@@ -16,21 +16,21 @@ test('the board says who holds everybody up, and a visit clears the line', async
   await page.clock.install();
   await page.goto(app.url);
   const call = page.locator('.calls .call').first();
-  await call.getByText('Davis Corp is holding up play').waitFor();
-  await page.getByRole('button', { name: 'Send a marshal' }).click();
-  await call.getByText('Somebody is on the way').waitFor();
+  await call.getByText('Davis Corp is out of position').waitFor();
+  await page.getByRole('button', { name: 'Dispatch marshal' }).click();
+  await call.getByText('Marshal dispatched').waitFor();
 
   await page.getByRole('button', { name: 'Undo' }).click();
-  await page.getByRole('button', { name: 'Send a marshal' }).waitFor();
+  await page.getByRole('button', { name: 'Dispatch marshal' }).waitFor();
 
-  await call.getByRole('button', { name: 'Visited: what happened?' }).click();
-  await page.getByRole('menuitem', { name: 'Asked them to catch up' }).click();
-  await call.getByText('They have two holes to catch up').waitFor();
+  await call.getByRole('button', { name: 'Contact outcome' }).click();
+  await page.getByRole('menuitem', { name: 'Pace warning given' }).click();
+  await call.getByText('Two holes to regain position').waitFor();
   await page.getByRole('button', { name: '90x' }).click();
   await page.clock.runFor(20_000); // half an hour on the course
-  await call.getByText(/They have won back \d+ min/).waitFor();
+  await call.getByText(/Recovered \d+ min/).waitFor();
   await page.clock.runFor(40_000);
-  await page.getByText('Nobody needs a visit').waitFor();
+  await page.getByText('No action needed').waitFor();
   assert.deepEqual(chrome.errors, []);
 });
 
@@ -50,7 +50,7 @@ test('a radio call is understood and written down', async () => {
 test('every screen opens on a computer and on a phone, in both themes', async () => {
   for (const [viewport, theme] of /** @type {const} */ ([[{ width: 1440, height: 900 }, 'light'], [{ width: 390, height: 844 }, 'dark']])) {
     const page = await (await chrome.person({ viewport, colorScheme: theme })).newPage();
-    for (const [screen, words] of [['live', 'Pace by hole'], ['map', 'On the course'], ['marshal', 'I am at hole'], ['sheet', 'Import'], ['trackers', 'Clip 05'], ['reports', 'What to change'], ['players', 'Slow play per round'], ['settings', 'Name of the course'], ['tv', 'Next on the tee'], ['tv/staff', 'Davis Corp'], ['start', 'Find your course']]) {
+    for (const [screen, words] of [['live', 'Pace by hole'], ['map', 'On the course'], ['marshal', 'I am at hole'], ['sheet', 'Import'], ['checkin', 'Check in here'], ['reports', 'Recommendations'], ['players', 'Slow play per round'], ['settings', 'Course name'], ['tv', 'Next on the tee'], ['tv/staff', 'Davis Corp'], ['start', 'Find your course']]) {
       await page.goto(`${app.url}/#/${screen}`);
       await page.getByText(words).filter({ visible: true }).first().waitFor();
       assert.equal(await page.locator('.opening').count(), 0, `${screen}: nothing is left of what stood there before`);
@@ -86,23 +86,108 @@ test('the board for the staff fills a television of any size, with whole rows', 
 test('on a phone no message covers the button that stops play', async () => {
   const page = await (await chrome.person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
   await page.goto(`${app.url}/#/marshal`);
-  await page.getByRole('button', { name: 'The hole after' }).click();
+  await page.getByRole('button', { name: 'Next hole' }).click();
   await page.locator('.passing .spots button').first().click();
   await page.getByRole('button', { name: 'Undo' }).waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Stop play' }).evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
+  assert.ok(await page.getByRole('button', { name: 'Suspend play' }).evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
+});
+
+test('a phone shows one group to visit, and its button stays where it is', async () => {
+  const page = await (await chrome.person({ viewport: { width: 466, height: 678 }, hasTouch: true, isMobile: true })).newPage();
+  await page.goto(app.url);
+  const top = page.locator('.calls .hero'), main = top.locator('.btn.main');
+  await top.getByText('Davis Corp is out of position').waitFor();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  assert.equal(await page.locator('.btn.main:visible').filter({ hasNotText: 'Set up' }).count(), 1);
+  const before = await main.boundingBox(), menu = await page.locator('.rail').boundingBox();
+  assert.ok(before && menu && before.y + before.height < menu.y, 'above the menu, without scrolling');
+  await main.click();
+  await top.getByText('Marshal dispatched').waitFor();
+  assert.equal(await main.getAttribute('title'), 'Contact outcome');
+  assert.deepEqual(await main.boundingBox(), before);
+
+  // Two at once: the one that is dealt with stays on top until somebody chooses the other one.
+  await page.goto(`${app.url}/#/marshal`);
+  await page.getByRole('button', { name: 'Next hole' }).click();
+  await page.locator('.passing li', { hasText: 'Castillo' }).getByRole('button', { name: 'Tee', exact: true }).click();
+  await top.getByRole('button', { name: 'Castillo' }).waitFor();
+  await page.locator('.hero-others').getByText('Davis Corp is out of position').click();
+  await top.getByRole('button', { name: 'Davis Corp' }).waitFor();
+  assert.deepEqual(chrome.errors, []);
+});
+
+test('on a phone the list lies over the map, follows a finger, and opens a group half way', async () => {
+  const page = await (await chrome.person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  await page.goto(`${app.url}/#/map`);
+  await page.locator('.map-sheet.ready').waitFor();
+  const top = () => page.locator('.map-sheet').evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42), still = () => page.waitForTimeout(500);
+  await still();
+  const low = await top();
+  await page.locator('[data-group]').first().click();
+  await page.locator('.beside').getByRole('button', { name: 'Dispatch marshal' }).waitFor();
+  await still();
+  assert.ok(await top() < low, 'it has come up');
+  assert.ok(await page.locator('.mark.picked').evaluate(m => m.getBoundingClientRect().bottom < /** @type {Element} */ (document.querySelector('.map-sheet')).getBoundingClientRect().top), 'the group can still be seen on the map');
+  await page.mouse.move(60, await page.locator('.map-sheet').evaluate(e => e.getBoundingClientRect().top + 8));
+  await page.mouse.down();
+  await page.mouse.move(60, 780, { steps: 6 });
+  await page.mouse.up();
+  await still();
+  assert.equal(await top(), low);
+  assert.deepEqual(chrome.errors, []);
+});
+
+test('everything about sharing can be read before the golfer agrees', async () => {
+  const page = await (await chrome.person({ viewport: { width: 375, height: 667 } })).newPage();
+  await page.goto(`${app.url}/round.html#demo`);
+  const button = page.getByRole('button', { name: 'Check in and share my location' }), box = await button.boundingBox();
+  assert.ok(box && box.y + box.height <= 667, 'the button is in the first look');
+  for (const line of ['The golf shop sees your position while this page is open.', 'Your name and position are deleted afterward', 'To decline, close this page.']) assert.ok(await page.getByText(line).first().isVisible(), line);
+  await page.getByText('What is shared').click();
+  for (const line of ['Away from the course, your position stays on this phone.', 'You can stop it at any time.', 'progress on each hole']) assert.ok(await page.getByText(line).isVisible(), line);
+  assert.deepEqual(chrome.errors, []);
 });
 
 test('a golfer sees the distance to the green, and can stop', async () => {
   const page = await (await chrome.person({ viewport: { width: 390, height: 844 } })).newPage();
   await page.goto(`${app.url}/round.html#demo`);
-  await page.locator('.times button').first().click();
-  await page.getByRole('button', { name: 'Share my position' }).click();
-  await page.getByText('yards to the middle of the green').waitFor();
+  await page.getByLabel('Your name').fill('Ana Lopez');
+  await page.getByRole('button', { name: 'Check in and share my location' }).click();
+  await page.getByText('You are checked in. Your check-in number is').waitFor();
+  await page.getByText('yards to center of green').waitFor();
+  await page.getByText('Your check-in number is').waitFor({ state: 'detached', timeout: 20_000 }); // the made-up pro shop has typed the name
+  await page.getByText('Check-in complete, Ana Lopez.').waitFor();
   assert.ok(Number(await page.locator('.far b').innerText()) > 20);
-  await page.getByRole('button', { name: 'The hole after' }).click();
+  await page.getByRole('button', { name: 'Next hole' }).click();
   await page.getByRole('heading', { name: 'Hole 2' }).waitFor();
   await page.getByRole('button', { name: 'Stop sharing' }).click();
-  await page.getByText('Your position is deleted.').waitFor();
+  await page.getByRole('button', { name: 'Stop sharing now' }).click();
+  await page.getByText('Your position has been deleted.').waitFor();
+  assert.deepEqual(chrome.errors, []);
+});
+
+test('a golfer checks in, a card comes up at the desk, and the name finds its group', async () => {
+  const page = await (await chrome.person()).newPage();
+  await page.clock.install();
+  await page.goto(app.url);
+  await page.locator('.calls .call').first().waitFor();
+  assert.equal(await page.locator('.desk-card').count(), 0, 'first there is time to look around');
+  await page.clock.runFor(41_000);
+  const card = page.locator('.desk-card');
+  await card.getByText('Elena Martinez has checked in').waitFor();
+  assert.match(await card.locator('.who-pick.on').innerText(), /Martinez/, 'the booking with that name is chosen already');
+  await card.getByLabel('Golfer name').press('Enter');
+  await page.getByText('Elena Martinez checked in for 10:20 AM').waitFor();
+  await card.waitFor({ state: 'detached' });
+  // An open group covers the card, and says so.
+  await page.locator('.pace tbody tr').first().click();
+  await page.clock.runFor(45_000);
+  await page.locator('dialog .dialog-news', { hasText: 'Farah Iqbal has checked in' }).click();
+  await card.getByText('Farah Iqbal has checked in').waitFor();
+  await card.getByRole('button', { name: 'Later' }).click();
+  await page.goto(`${app.url}/#/checkin`);
+  await page.locator('.checkin-table tr', { hasText: 'Elena Martinez' }).waitFor();
+  await page.locator('.checkin-waiting li', { hasText: '72' }).waitFor();
   assert.deepEqual(chrome.errors, []);
 });
 
@@ -123,4 +208,20 @@ test('no number of a hole is hidden by a group', async () => {
     assert.ok(hidden.every(x => x.share <= most), `${screen} at ${width}: ${JSON.stringify(hidden)}`);
     await page.context().close();
   }
+});
+
+test('the page for course operators loads all its pictures, on a desk and on a phone', async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const page = await (await chrome.person({ viewport })).newPage();
+    await page.goto(`${app.url}/pilot.html`);
+    const broken = await page.evaluate(async () => {
+      const all = [...document.images];
+      await Promise.all(all.map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); }));
+      return all.filter(i => !i.naturalWidth || Math.abs(i.naturalWidth / i.naturalHeight - Number(i.getAttribute('width')) / Number(i.getAttribute('height'))) > 0.02).map(i => i.src);
+    });
+    assert.deepEqual(broken, [], 'loaded, and with the size that the page says');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out');
+    assert.equal((await page.request.head(/** @type {string} */ (await page.locator('video source').evaluate(s => /** @type {HTMLSourceElement} */ (s).src)))).status(), 200);
+  }
+  assert.deepEqual(chrome.errors, []);
 });

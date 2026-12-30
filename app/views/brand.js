@@ -52,7 +52,7 @@ export function CourseHead({ name, brand, under }) {
   const [wide, setWide] = useState(false);
   return html`<div class=${cx('course', wide && brand?.logo && 'wide')}>
     ${brand?.logo ? html`<img src=${brand.logo} alt="" onLoad=${(/** @type {any} */ e) => setWide(e.target.naturalWidth > e.target.naturalHeight * 1.9)} />` : html`<span class="mark">${name.trim()[0] ?? 'T'}</span>`}
-    <div><strong>${name.trim() || t('Name of the course')}</strong><span>${under}</span></div></div>`;
+    <div><strong>${name.trim() || t('Course name')}</strong><span>${under}</span></div></div>`;
 }
 
 /**
@@ -74,23 +74,23 @@ export function BrandFields({ name, value, search, look, onChange }) {
     try { const l = await readLogo(picked); setOwn(l.logo); pick(l); } catch (x) { setError(said(/** @type {Error} */ (x).message)); }
   };
   const words = state === 'busy' ? t('Looking for your logo on {site}.', { site: spoken(search.site) })
-    : state === 'idle' ? t('The logo and the color come from there. You can also add a file.')
-    : list.length === 1 && list[0].rough ? t('Only a small icon was found on {site}. With a file of your logo it looks sharper.', { site: spoken(search.site) })
+    : state === 'idle' ? t('We read the logo and color from your website. You can also upload a file.')
+    : list.length === 1 && list[0].rough ? t('Only a small icon was found on {site}. Upload a logo file for better quality.', { site: spoken(search.site) })
     : list.length ? n(list.length, 'Found on {site}.', 'Found on {site}. Choose the one you use.', { site: spoken(search.site) })
-    : t('No logo found there. Check the address, or add a file.');
+    : t('No logo found. Check the address or upload a file.');
   return html`
-    <div class="course-look tint" style=${{ '--brand': value.color }} aria-hidden="true"><${CourseHead} name=${name} brand=${value} under=${t('This is how it looks')} /></div>
-    <${Field} label=${t('Website of the course')}>${(/** @type {string} */ id) => html`<div class="settings-copy">
+    <div class="course-look tint" style=${{ '--brand': value.color }} aria-hidden="true"><${CourseHead} name=${name} brand=${value} under=${t('Preview of your branding')} /></div>
+    <${Field} label=${t('Course website')}>${(/** @type {string} */ id) => html`<div class="settings-copy">
       <input id=${id} type="text" inputmode="url" autocomplete="off" spellcheck=${false} placeholder="www.example.com" value=${site} aria-describedby=${group} onInput=${(/** @type {any} */ e) => setSite(e.target.value)}
         onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && site.trim()) { e.preventDefault(); look(site, name); } }} />
-      <button class="btn" type="button" disabled=${!site.trim() || state === 'busy'} onClick=${() => look(site, name)}>${t('Find the logo')}</button></div>`}<//>
+      <button class="btn" type="button" disabled=${!site.trim() || state === 'busy'} onClick=${() => look(site, name)}>${t('Find logo')}</button></div>`}<//>
     <p class="hint brand-said" id=${group} role="status">${state === 'busy' && html`<i class="spin"></i>`}${words}</p>
     <div class="brand-choices" role="group" aria-label=${t('Logo')}>
       ${choices.map((l, k) => html`<button key=${l.logo} type="button" class=${cx('brand-choice', l.wide && 'wide')} aria-pressed=${value.logo === l.logo} aria-label=${t('Logo {n}', { n: k + 1 })} onClick=${() => pick(l)}><img src=${l.logo} alt="" /></button>`)}
-      <button type="button" class="btn" onClick=${() => file.current?.click()}><${Icon} name="upload" size=${16} />${t('Add a file')}</button>
+      <button type="button" class="btn" onClick=${() => file.current?.click()}><${Icon} name="upload" size=${16} />${t('Upload file')}</button>
       ${value.logo && html`<button type="button" class="btn quiet" onClick=${() => pick({ logo: null })}>${t('No logo')}</button>`}
       <input ref=${file} type="file" accept="image/*" hidden aria-label=${t('Logo file')} onChange=${take} /></div>
     ${error && html`<p class="error" role="alert">${error}</p>`}
-    <${Field} label=${t('Color')} hint=${t('The sidebar takes a dark shade of it.')}>
+    <${Field} label=${t('Color')} hint=${t('Used as a dark shade in the sidebar.')}>
       ${(/** @type {string} */ id) => html`<input id=${id} type="color" value=${value.color} onInput=${(/** @type {any} */ e) => onChange({ ...value, color: e.target.value })} />`}<//>`;
 }

@@ -1,8 +1,8 @@
 # Course library
 
-The name, the place, the website and the lines of the holes of 15,352 golf courses, so that a manager finds their own course at the first start. Made on 2026-12-22 by [scripts/build-library.js](../scripts/build-library.js).
+The name, the place, the website and the lines of the holes of 15,352 golf courses, so that a manager can find their course during setup. Made on 2026-12-22 by [scripts/build-library.js](../scripts/build-library.js).
 
-Contains information from [OpenStreetMap](https://www.openstreetmap.org/copyright), which is made available here under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). The MIT licence of the program does not cover the files in this folder.
+Contains information from [OpenStreetMap](https://www.openstreetmap.org/copyright), which is made available here under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). The MIT license of the program does not cover the files in this folder.
 
 A mistake on the map is best corrected at the source: [openstreetmap.org/fixthemap](https://www.openstreetmap.org/fixthemap).
 

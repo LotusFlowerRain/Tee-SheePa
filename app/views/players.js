@@ -22,7 +22,7 @@ const ENOUGH = 3, PAGE = 100;
 const minutes = (/** @type {number} */ m) => t('{m} min', { m: signed(m) });
 
 /** @param {Course} course */
-const erased = course => (course.keepNamesDays ? n(course.keepNamesDays, 'Booking names are erased after 1 day.', 'Booking names are erased after {n} days.') : t('Booking names are erased overnight.'));
+const erased = course => (course.keepNamesDays ? n(course.keepNamesDays, 'Booking names are deleted after 1 day.', 'Booking names are deleted after {n} days.') : t('Booking names are deleted overnight.'));
 
 /** @param {ViewProps} p */
 export function PlayersView({ store, course }) {
@@ -35,8 +35,8 @@ export function PlayersView({ store, course }) {
   if (failed || unread) return html`<${ReadError} onRetry=${failed ? retry : again} />`;
   return html`
     <${PrintHead} course=${course} title=${t('Players')} />
-    <p class="players-lead">${t('How bookings played over the last weeks. A row is the name on a booking, not a person. Waiting behind other groups is shown, but it is not counted against anybody.')}</p>
-    ${!done || !days ? html`<div class="panel players-wait" aria-busy="true"><p class="muted" role="status">${days ? t('Reading {done} of {all} days.', { done: logs.length, all: days.length }) : t('Reading the records.')}</p></div>`
+    <p class="players-lead">${t('Pace history by booking name. Time held up behind other groups is shown but not counted as slow play.')}</p>
+    ${!done || !days ? html`<div class="panel players-wait" aria-busy="true"><p class="muted" role="status">${days ? t('Loading {done} of {all} days.', { done: logs.length, all: days.length }) : t('Loading records.')}</p></div>`
       : all.length ? list : html`<div class="panel"><${NoNames} course=${course} days=${days.length} /></div>`}
     ${open && html`<${Rounds} row=${open} logs=${logs} course=${course} now=${store.now()} onClose=${close} />`}`;
 }
@@ -44,10 +44,10 @@ export function PlayersView({ store, course }) {
 /** @param {{course: Course, days: number}} p */
 const NoNames = ({ course, days }) => (days
   ? html`<div class="empty"><h2>${t('No names to show')}</h2><p>${course.keepNamesDays < 14
-    ? flow([erased(course), t('Rounds cannot be put together over time without them. You can keep names longer in the settings.')])
-    : t('A name shows up here after a round with a known finish. Write the name on the booking, and mark the group as finished when they come in.')}</p>
-    ${course.keepNamesDays < 14 ? html`<a class="btn" href="#/settings/privacy">${t('Open the privacy settings')}</a>` : html`<a class="btn" href="#/sheet">${t('Open the tee sheet')}</a>`}</div>`
-  : html`<div class="empty"><h2>${t('No rounds yet')}</h2><p>${t('Names show up here once groups have played. Add today’s bookings to the tee sheet to begin.')}</p><a class="btn main" href="#/sheet">${t('Open the tee sheet')}</a></div>`);
+    ? flow([erased(course), t('Pace history requires stored names. You can extend name retention in Settings.')])
+    : t('Names appear after a round with a recorded finish. Add the name to the booking and mark the group finished when they come in.')}</p>
+    ${course.keepNamesDays < 14 ? html`<a class="btn" href="#/settings/privacy">${t('Open privacy settings')}</a>` : html`<a class="btn" href="#/sheet">${t('Open tee sheet')}</a>`}</div>`
+  : html`<div class="empty"><h2>${t('No rounds yet')}</h2><p>${t('Names appear after groups have played. Add today’s bookings to the tee sheet to begin.')}</p><a class="btn main" href="#/sheet">${t('Open tee sheet')}</a></div>`);
 
 /** @param {{all: PlayerRow[], course: Course, onOpen: (r: PlayerRow) => void}} p */
 function List({ all, course, onOpen }) {
@@ -78,21 +78,21 @@ function List({ all, course, onOpen }) {
   const everybody = () => { setSearch(''); setRegular(false); };
   return html`
     <div class="toolbar players-tools">
-      <div class="players-search"><${Icon} name="search" size=${16} /><input type="search" value=${search} placeholder=${t('Search a name')} aria-label=${t('Search a name')} onInput=${(/** @type {any} */ e) => { setSearch(e.target.value); setMost(PAGE); }} /></div>
+      <div class="players-search"><${Icon} name="search" size=${16} /><input type="search" value=${search} placeholder=${t('Search by name')} aria-label=${t('Search by name')} onInput=${(/** @type {any} */ e) => { setSearch(e.target.value); setMost(PAGE); }} /></div>
       <label class="check"><input type="checkbox" checked=${regular} onChange=${(/** @type {any} */ e) => setRegular(e.target.checked)} /><span>${t('At least {n} rounds', { n: ENOUGH })}</span></label>
       <div class="end"><span class="muted small" role="status">${t('{a} of {b} names', { a: rows.length, b: all.length })}</span></div>
     </div>
-    ${course.keepNamesDays < 14 && !often && html`<p class="note players-note">${flow([erased(course), t('This list does not go back further.')])} <a href="#/settings/privacy">${t('Change how long names are kept')}</a></p>`}
+    ${course.keepNamesDays < 14 && !often && html`<p class="note players-note">${flow([erased(course), t('No earlier records.')])} <a href="#/settings/privacy">${t('Change name retention')}</a></p>`}
     <section class="panel" aria-label=${t('Bookings by name')}>
       ${rows.length ? html`
         <table class="table players"><thead><tr>${head('name', t('Name'))}${head('rounds', t('Rounds'), 'num')}${head('own', html`<span class="long">${t('Slow play per round')}</span><span class="short" aria-hidden="true">${t('Slow play')}</span>`, 'num')}
-          <th scope="col" class="players-each"><div>${t('Each round')}${zero > 0.36 && html`<span style=${{ left: `${zero * 100}%` }}>${t('Goal')}</span>`}</div></th>${head('held', t('Waiting per round'), 'num wide')}${head('visits', t('Visits'), 'num wide')}${head('last', t('Last round'), 'num wide')}</tr></thead>
+          <th scope="col" class="players-each"><div>${t('Each round')}${zero > 0.36 && html`<span style=${{ left: `${zero * 100}%` }}>${t('Time par')}</span>`}</div></th>${head('held', t('Wait time per round'), 'num wide')}${head('visits', t('Marshal contacts'), 'num wide')}${head('last', t('Last round'), 'num wide')}</tr></thead>
         <tbody>${rows.slice(0, most).map(r => html`<tr key=${r.name} class="players-row" onClick=${() => onOpen(r)}>
           <th scope="row"><button type="button" class="link" onClick=${(/** @type {Event} */ e) => { e.stopPropagation(); onOpen(r); }}>${r.name}</button></th><td class="num">${r.rounds}</td><td class=${cx('num', Math.round(r.own) > 0 ? 'strong' : 'muted')}>${minutes(r.own)}</td>
           <td class="players-each"><${Dots} values=${r.values} range=${range} label=${t('Slow play in each round, oldest first: {list} min', { list: r.values.map(signed).join(', ') })} /></td>
           <td class="num wide">${t('{m} min', { m: Math.round(r.held) })}</td><td class=${cx('num wide', !r.visits && 'muted')}>${r.visits}</td><td class="num wide">${dayText(r.last, SHORT)}</td></tr>`)}</tbody></table>
         ${rows.length > most && html`<p class="panel-body"><button class="btn" type="button" onClick=${() => setMost(most + PAGE)}>${t('Show more names')}</button></p>`}
-        <p class="panel-body muted small players-how">${t('Slow play is time lost with room in front of the group. Below 0 means quicker than the goal. Each dot is one round, and the line marks the goal. Rounds without a known finish are left out, and so are rounds where nobody had seen the group in front.')}</p>`
+        <p class="panel-body muted small players-how">${t('Slow play is time lost with an open hole ahead. Negative values are under time par. Each dot is one round and the line marks time par. Rounds without a recorded finish or a confirmed group ahead are excluded.')}</p>`
         : html`<div class="empty"><h2>${search ? t('No name matches “{name}”', { name: search }) : t('Nobody has played {n} rounds yet', { n: ENOUGH })}</h2>
           <button class="btn" type="button" onClick=${everybody}>${t('Show all names')}</button></div>`}
     </section>`;
@@ -116,12 +116,12 @@ function Rounds({ row, logs, course, now, onClose }) {
   return html`
     <${Dialog} side title=${row.name} onClose=${onClose}>
       <p class="lead">${flow([row.own >= 1 ? n(row.rounds, '{m} min lost through slow play in 1 round.', '{m} min lost through slow play per round, over {n} rounds.', { m: Math.round(row.own) })
-        : n(row.rounds, 'No time lost through slow play in 1 round.', 'On average no time lost through slow play, over {n} rounds.'), t('They waited {m} min per round behind other groups.', { m: Math.round(row.held) })])}</p>
-      <table class="table reports-tight players-rounds"><thead><tr><th scope="col">${t('Day')}</th><th scope="col" class="num">${t('Round|time')}</th><th scope="col" class="num">${t('Slow play')}</th><th scope="col" class="num">${t('Waiting|minutes')}</th><th scope="col" class="num">${t('Visits')}</th></tr></thead>
+        : n(row.rounds, 'No time lost through slow play in 1 round.', 'On average no time lost through slow play, over {n} rounds.'), t('Held up {m} min per round by other groups.', { m: Math.round(row.held) })])}</p>
+      <table class="table reports-tight players-rounds"><thead><tr><th scope="col">${t('Day')}</th><th scope="col" class="num">${t('Round|time')}</th><th scope="col" class="num">${t('Slow play')}</th><th scope="col" class="num">${t('Held up|minutes')}</th><th scope="col" class="num">${t('Marshal contacts')}</th></tr></thead>
         <tbody>${rounds.map(({ day, r, visits }) => html`<tr key=${day + r.id}><th scope="row"><a href=${`#/reports/${day}`}>${dayText(day, SHORT)}</a> <small>${clock(r.tee, course.tz)}</small></th>
-          <td class="num">${r.minutes === null ? html`<span class="muted">${r.state === 'left' ? t('Left early') : t('Still out')}</span>` : span(r.minutes)}</td>
-          <td class="num strong">${!r.counted || r.doubt ? html`<span class="muted">${t('Left out')}</span>` : minutes(r.own)}</td><td class="num">${t('{m} min', { m: Math.round(r.held) })}</td><td class=${cx('num', !visits && 'muted')}>${visits}</td></tr>`)}</tbody></table>
-      ${left > 0 && html`<p class="muted small">${n(left, '1 round is left out of the average: its finish is not known, or nobody had seen the group in front.', '{n} rounds are left out of the average: the finish is not known, or nobody had seen the group in front.')}</p>`}
-      <p class="muted small">${t('Open a day to see the groups around them.')}</p>
+          <td class="num">${r.minutes === null ? html`<span class="muted">${r.state === 'left' ? t('Left early') : t('On the course now')}</span>` : span(r.minutes)}</td>
+          <td class="num strong">${!r.counted || r.doubt ? html`<span class="muted">${t('Excluded')}</span>` : minutes(r.own)}</td><td class="num">${t('{m} min', { m: Math.round(r.held) })}</td><td class=${cx('num', !visits && 'muted')}>${visits}</td></tr>`)}</tbody></table>
+      ${left > 0 && html`<p class="muted small">${n(left, '1 round is excluded from the average: no recorded finish, or the group ahead was not confirmed.', '{n} rounds are excluded from the average: no recorded finish, or the group ahead was not confirmed.')}</p>`}
+      <p class="muted small">${t('Open a day to see the surrounding groups.')}</p>
     <//>`;
 }

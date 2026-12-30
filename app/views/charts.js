@@ -106,7 +106,7 @@ export function DayChart({ days, series, label, format, axis = format, bars = fa
   const up = (/** @type {number} */ v) => (v - low) / (high - low);
   const readings = (/** @type {number} */ k) => [
     ...series.map(s => ({ key: `${s.key} ${bars ? '' : 'line'}`, label: s.label, text: s.values[k] === null ? t('Not known') : format(Number(s.values[k])) })),
-    ...(goal ? [{ key: 'goal line', label: t('Goal'), text: format(goal.value) }] : []),
+    ...(goal ? [{ key: 'goal line', label: t('Time par'), text: format(goal.value) }] : []),
   ];
   const [k, handlers] = usePick({ count: days.length, at, label, say: i => say(dayText(days[i]), readings(i)) });
   const every = Math.ceil(slots / 7);
@@ -140,7 +140,7 @@ export function LostByHole({ holes }) {
   const at = (/** @type {number} */ k) => (k + 0.5) / holes.length;
   const min = (/** @type {number} */ m) => t('{m} min', { m: Math.round(m) });
   const title = (/** @type {number} */ k) => t('Hole {hole}, par {par}', { hole: holes[k].label, par: holes[k].par });
-  const readings = (/** @type {number} */ k) => [{ key: 'info', label: t('Waiting|minutes'), text: min(holes[k].held) }, { key: 'bad', label: t('Slow play'), text: min(holes[k].own) }];
+  const readings = (/** @type {number} */ k) => [{ key: 'info', label: t('Held up|minutes'), text: min(holes[k].held) }, { key: 'bad', label: t('Slow play'), text: min(holes[k].own) }];
   const [k, handlers] = usePick({ count: holes.length, at, label: t('Minutes lost by hole'), say: i => say(title(i), readings(i)) });
   const cols = { gridTemplateColumns: `repeat(${holes.length}, minmax(0, 1fr))` };
   return html`
@@ -215,12 +215,12 @@ export function StringLines({ lines, holes, course, holds, red, nameOf, picked, 
   return html`
     <div class="strings">
       <div class="strings-holes" aria-hidden="true">${holes.map(h => html`<span>${h}</span>`)}</div>
-      <div class=${cx('strings-plot', active && 'some')} role="img" aria-label=${t('Every group as a line of time against holes. The table of all rounds has the same times.')}
+      <div class=${cx('strings-plot', active && 'some')} role="img" aria-label=${t('Each line shows one group\'s progress by hole over time. The same times are in the table of all rounds.')}
         onPointerMove=${(/** @type {PointerEvent} */ e) => setHover(e.pointerType === 'mouse' ? find(e) : '')} onPointerLeave=${() => setHover('')}
         onClick=${(/** @type {PointerEvent} */ e) => { const id = find(e); onPick(id === picked ? '' : id); }}>
         ${holes.map((_, i) => i > 0 && html`<i class=${cx('strings-row', i === 9 && holes.length === 18 && 'turn')} style=${{ top: pct(i / holes.length) }}></i>`)}
         ${Array.from({ length: hours + 1 }, (_, h) => html`<i class="strings-hour" style=${{ left: pct(h / hours) }}></i>`)}
-        ${holds.map(h => html`<div class="strings-hold" style=${{ left: pct(across(h.from)), width: pct(across(h.to ?? end) - across(h.from)) }}><span>${t('Play stopped')}</span></div>`)}
+        ${holds.map(h => html`<div class="strings-hold" style=${{ left: pct(across(h.from)), width: pct(across(h.to ?? end) - across(h.from)) }}><span>${t('Play suspended')}</span></div>`)}
         ${names.map(l => html`<span class="strings-name" style=${{ left: pct(Math.max(l.x, 0.01)), top: `${-20 - l.row * 15}px` }}>${nameOf(l.id)}</span>`)}
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
           ${[...lines].sort((a, b) => rank(a) - rank(b)).map(l => {

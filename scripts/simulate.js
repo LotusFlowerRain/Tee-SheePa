@@ -18,8 +18,6 @@ const DAYS = Number(process.argv[2] ?? 140);
 const DAY = '2026-06-10';
 const course = makeCourse({ name: 'Test', tz: 'UTC', pars: [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 3, 4, 5, 4, 4, 3, 4, 5] });
 const SPEED = [0, 0.65, 0.8, 0.88, 0.95];
-/** Minutes. */
-const TRACKER_ERROR = 1.2;
 
 /** One made-up day. @param {number} d @param {number} interval */
 function makeDay(d, interval) {
@@ -46,10 +44,13 @@ function makeDay(d, interval) {
 }
 
 /**
- * Everybody carries a tracker, three groups in four do, in every second group one golfer looks at the
- * page on their phone once per hole, or nobody has anything. A marshal rides round in the last three.
- * @typedef {'trackers'|'mixed'|'phones'|'marshal'} Mode
+ * A page on a phone only knows where it is while somebody looks at it. So: in every group one golfer
+ * looks once per hole, or only on every third hole, or it is every second group once per hole and a
+ * marshal rides round for the others, or nobody has checked in and there is only the marshal.
+ * @typedef {'phones'|'rare'|'half'|'marshal'} Mode
  */
+/** A look on every so many holes. */
+const EVERY = { phones: 1, rare: 3, half: 1, marshal: 1 };
 
 /** What has been written down by a moment. @param {ReturnType<typeof makeDay>} day @param {number} now @param {Mode} mode @param {number} d */
 function logUntil(day, now, mode, d) {
@@ -60,42 +61,35 @@ function logUntil(day, now, mode, d) {
   for (const b of day.bookings) add({ at: b.tee - 12 * 60 * MINUTE, type: 'group.add', group: b.id, tee: b.tee, name: b.name, size: b.size, mode: b.mode, route: b.route });
   /** @type {any[]} */
   const seen = [];
-  const tracked = (/** @type {{id: string}} */ b) => mode === 'trackers' || (mode === 'mixed' && Number(b.id.slice(1)) % 4 !== d % 4);
-  const shares = (/** @type {{id: string}} */ b) => mode === 'phones' && Number(b.id.slice(1)) % 2 === d % 2;
+  const shares = (/** @type {{id: string}} */ b) => mode === 'phones' || mode === 'rare' || (mode === 'half' && Number(b.id.slice(1)) % 2 === d % 2);
   /** The last look of a phone is where the group is, the ones before are in the log. @type {Record<string, any>} */
   const live = {};
   for (const b of day.bookings) {
     const { enter } = day.truth[b.id];
     if (shares(b)) {
-      const looks = Array.from({ length: 18 }, (_, i) => enter[i] + (0.15 + 0.6 * noise(d, 'look', b.id, i)) * (enter[i + 1] - enter[i])).filter(at => at <= now).map((at, i) => {
+      const looks = Array.from({ length: 18 }, (_, i) => enter[i] + (0.15 + 0.6 * noise(d, 'look', b.id, i)) * (enter[i + 1] - enter[i])).filter((at, i) => at <= now && (i + Number(b.id.slice(1))) % EVERY[mode] === 0).map((at, i) => {
         const x = /** @type {number} */ (whereIs(day.truth[b.id], at)), on = Math.min(17, Math.floor(x));
         return { at, i: on, part: Math.min(0.99, Math.max(0, x - on + 0.04 * bell(d, 'place', b.id, i))) };
       });
       for (const look of looks.slice(0, -1)) seen.push({ ...look, type: 'seen', group: b.id, src: 'phone' });
-      if (looks.length && enter[18] > now) live[b.id] = { ...looks[looks.length - 1], phone: true };
+      if (looks.length && enter[18] > now) live[b.id] = looks[looks.length - 1];
     }
     if (enter[0] <= now) seen.push({ at: enter[0], type: 'group.start', group: b.id });
     if (enter[18] <= now) seen.push({ at: enter[18], type: 'group.finish', group: b.id });
-    // A tracker only sees the cart leave the tee, so the first shot is known to a minute or so.
-    if (tracked(b)) for (let i = 1; i < 18; i++) { const at = enter[i] + TRACKER_ERROR * bell(d, 'gps', b.id, i) * MINUTE; if (at <= now) seen.push({ at, type: 'seen', group: b.id, i, part: 0, src: 'tracker' }); }
   }
-  if (mode !== 'trackers') {
+  if (mode === 'half' || mode === 'marshal') {
     // One marshal rides the course against the direction of play, three minutes a hole, and taps every group they pass.
     for (let k = 0, t = atTime(DAY, 440, 'UTC'); t <= now; k++, t += 3 * MINUTE) {
       const hole = 17 - (k % 18);
       for (const b of day.bookings) {
         const x = whereIs(day.truth[b.id], t);
-        if (x === null || tracked(b) || shares(b) || Math.floor(x) !== hole || noise('miss', d, k, b.id) < 0.1) continue;
+        if (x === null || shares(b) || Math.floor(x) !== hole || noise('miss', d, k, b.id) < 0.1) continue;
         const part = x % 1 < 0.3 ? 0.1 : x % 1 < 0.75 ? 0.5 : 0.9;
         seen.push({ at: t, type: 'seen', group: b.id, i: hole, part, src: 'marshal' });
       }
     }
   }
   seen.sort((a, b) => a.at - b.at).forEach(add);
-  for (const b of day.bookings.filter(tracked)) {
-    const x = whereIs(day.truth[b.id], now);
-    if (x !== null) live[b.id] = { at: now, i: Math.floor(x), part: x % 1 };
-  }
   return { day: foldDay(log), live };
 }
 
@@ -167,7 +161,7 @@ function evaluate(mode, interval) {
   console.log(`  finish times: half are within ${mid(err).toFixed(0)} min, nine in ten within ${err[Math.floor(err.length * 0.9)].toFixed(0)}`);
 }
 
-const TITLES = { trackers: 'Every group has a tracker', mixed: 'Three groups in four have a tracker, one marshal', phones: 'In half of the groups a golfer looks at their phone once per hole, one marshal', marshal: 'No trackers, one marshal riding round' };
+const TITLES = { phones: 'In every group one golfer looks at the page once per hole', rare: 'In every group one golfer looks at the page on every third hole', half: 'In half of the groups one golfer looks once per hole, one marshal', marshal: 'No phones, one marshal riding round' };
 const only = process.argv[3];
 console.log(`${DAYS} simulated days`);
-for (const interval of [10, 8]) for (const mode of /** @type {Mode[]} */ (['trackers', 'mixed', 'phones', 'marshal'])) if (!only || only === `${mode}${interval}`) evaluate(mode, interval);
+for (const interval of [10, 8]) for (const mode of /** @type {Mode[]} */ (['phones', 'rare', 'half', 'marshal'])) if (!only || only === `${mode}${interval}`) evaluate(mode, interval);

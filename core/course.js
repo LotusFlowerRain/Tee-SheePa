@@ -256,18 +256,18 @@ export function checkCourse(raw) {
   });
   const tz = str(raw.tz, 60, 'Time zone');
   if (!isZone(tz)) throw new Error(`"${tz}" is not a time zone.`);
-  const watch = num(raw.limits?.watch ?? 5, 1, 60, 'Minutes before a group is watched');
+  const watch = num(raw.limits?.watch ?? 5, 1, 60, 'Watch threshold');
   /** @type {Course} */
   const course = {
     name: str(raw.name, 80, 'The course name'), tz,
     units: raw.units === 'm' ? 'm' : 'yd',
-    interval: num(raw.interval ?? 10, 4, 30, 'Minutes between tee times'),
+    interval: num(raw.interval ?? 10, 4, 30, 'Tee time interval, minutes'),
     goal: {
-      cart: num(raw.goal?.cart, 10, 900, 'The goal with carts'),
-      walk: num(raw.goal?.walk, 10, 900, 'The goal for walkers'),
+      cart: num(raw.goal?.cart, 10, 900, 'Time par with carts'),
+      walk: num(raw.goal?.walk, 10, 900, 'Time par for walkers'),
     },
     holes, routes,
-    limits: { watch, act: num(raw.limits?.act ?? 10, watch, 90, 'Minutes before a visit') },
+    limits: { watch, act: num(raw.limits?.act ?? 10, watch, 90, 'Out of position threshold') },
     assumeOnTime: raw.assumeOnTime !== false,
     keepNamesDays: Math.round(num(raw.keepNamesDays ?? 1, 0, 365, 'Days to keep names')),
     map: null,

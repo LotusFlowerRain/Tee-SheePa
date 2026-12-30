@@ -5,6 +5,7 @@ import { readBackup } from '../../core/backup.js';
 import { centreOf, checkCourse, defaultGoal, isMapped, makeCourse, narrowest, parOf } from '../../core/course.js';
 import { MINUTE } from '../../core/time.js';
 import { askServer } from '../app.js';
+import { canHost } from '../host.js';
 import { clock, locale, longDate, n, said, t } from '../lang.js';
 import { openDb } from '../stores/db.js';
 import { LocalStore } from '../stores/local.js';
@@ -55,8 +56,8 @@ function holesProblem({ name, rows, loops }) {
   if (!name.trim()) return t('Type the name of the course.');
   if (loops && loops.length > 2) {
     const first = loops.map(l => l.trim()[0]?.toUpperCase());
-    if (first.some(x => !x)) return t('Give every nine a name.');
-    if (new Set(first).size < first.length) return t('The names of the nines need different first letters, because the holes are labeled with them.');
+    if (first.some(x => !x)) return t('Name each nine.');
+    if (new Set(first).size < first.length) return t('Each nine needs a different first letter, which is used to label the holes.');
   }
   return rowProblem(rows, ['par', 'length']);
 }
@@ -114,7 +115,7 @@ export function StartView({ app, store, sub }) {
 
 /** @param {{step: number, ready: boolean, go: (k: number) => void}} p */
 const Steps = ({ step, ready, go }) => html`
-  <ol class="start-steps" aria-label=${t('Steps')}>${[t('Find your course'), t('Check the holes'), t('Set the pace')].map((name, k) => html`
+  <ol class="start-steps" aria-label=${t('Steps')}>${[t('Find your course'), t('Confirm scorecard'), t('Set time par')].map((name, k) => html`
     <li class=${cx(k === step && 'on', k < step && 'done')} aria-current=${k === step ? 'step' : undefined}>
       <button type="button" class="link" disabled=${!ready || k >= step} onClick=${() => go(k)}><i>${k < step ? html`<${Icon} name="check" size=${14} />` : k + 1}</i><span>${name}</span></button></li>`)}</ol>`;
 
@@ -125,19 +126,19 @@ const WayBack = ({ app, store }) => (store.kind !== 'demo' && store.course
 
 // Step 1
 
-/** @param {{app: AppControl, store: Store, hello: {claimed: boolean, course: string|null}|null, onFound: (f: Found) => void, onByHand: (name: string) => void}} p */
+/** @param {{app: AppControl, store: Store, hello: {claimed: boolean, hosted?: boolean, course: string|null}|null, onFound: (f: Found) => void, onByHand: (name: string) => void}} p */
 function FindStep({ app, store, hello, onFound, onByHand }) {
   const [open, setOpen] = useState(/** @type {''|'backup'|'link'} */ (''));
   const ways = /** @type {const} */ ([
-    ['edit', t('Enter the holes by hand'), t('Type the pars from the scorecard. The board works without a map.'), () => onByHand('')],
-    ['upload', t('Restore a backup'), t('Continue with a backup file from another computer.'), () => setOpen('backup')],
-    ['link', t('I have a link from my course'), t('Connect this device to the server of your course.'), () => setOpen('link')],
+    ['edit', t('Enter scorecard manually'), t('Enter pars from the scorecard. A map is optional.'), () => onByHand('')],
+    ['upload', t('Restore a backup'), t('Resume from a backup file.'), () => setOpen('backup')],
+    ['link', t('I have an access link'), t('Connect this device to your course.'), () => setOpen('link')],
   ]);
   const entered = (/** @type {Store} */ s) => { setOpen(''); app.use(s, 'live'); };
   return html`
-    <div class="start-title"><h1>${t('Set up your course')}</h1><p>${t('This takes about three minutes. There is no account, nothing to pay, and no hardware to buy.')}</p></div>
-    ${hello?.claimed && html`<p class="note start-note">${hello.course ? t('This page comes from the server of {course}. To see its board, open the link that the manager gave you.', { course: hello.course }) : t('This page comes from a server that already has a manager. Open the link that the manager gave you.')}</p>`}
-    ${store.kind === 'server' && html`<p class="note start-note">${store.course ? t('The new course replaces {name} on your server, for everybody.', { name: store.course.name }) : t('You are the manager of this server. The course you set up here is saved on it, for everybody with a link.')}</p>`}
+    <div class="start-title"><h1>${t('Set up your course')}</h1><p>${t('Setup takes about three minutes. No account or hardware is required.')}</p></div>
+    ${hello?.claimed && !hello.hosted && html`<p class="note start-note">${hello.course ? t('This server belongs to {course}. To open its board, use the access link from your manager.', { course: hello.course }) : t('This server already has a manager. Use the access link from your manager.')}</p>`}
+    ${store.kind === 'server' && html`<p class="note start-note">${store.course ? t('The new course replaces {name} on your server for all users.', { name: store.course.name }) : t('You are the manager of this server. The course you set up is available to everyone with an access link.')}</p>`}
     <div class="start-find-cols">
       <section class="panel" aria-labelledby="start-find"><div class="panel-head"><h2 id="start-find">${t('Find your course')}</h2></div>
         <div class="panel-body"><${FindCourse} onFound=${onFound} onByHand=${onByHand} /></div></section>
@@ -146,7 +147,7 @@ function FindStep({ app, store, hello, onFound, onByHand }) {
     </div>
     ${open === 'backup' && html`<${Dialog} title=${t('Restore a backup')} onClose=${() => setOpen('')}><${RestoreForm} current=${store.kind === 'demo' ? null : store.course?.name ?? null} onRestore=${async (/** @type {Backup} */ b) => {
       if (store instanceof ServerStore) { await store.restore(b); setOpen(''); app.go('live'); } else entered(await restoreHere(b));
-      toast(t('{name} is restored', { name: b.course.name }));
+      toast(t('{name} restored', { name: b.course.name }));
     }} /><//>`}
     ${open === 'link' && html`<${Dialog} title=${t('Connect to your course')} onClose=${() => setOpen('')}><${ConnectForm} onDone=${entered} /><//>`}`;
 }
@@ -192,13 +193,13 @@ export function RestoreForm({ current, onRestore }) {
   };
   const days = backup ? Object.keys(backup.days).length : 0;
   return html`<div class="stack">
-    <p>${t('A backup is a file with a name such as tee-sheepa-backup-2026-06-13.json. It holds the course and the log of every day.')}</p>
+    <p>${t('Select a backup file, for example tee-sheepa-backup-2026-06-13.json. It contains the course and all daily records.')}</p>
     <input ref=${file} type="file" accept=".json,application/json" hidden aria-label=${t('Backup file')} onChange=${read} />
     ${backup && html`<dl class="settings-facts"><div><dt>${t('Course')}</dt><dd>${backup.course.name}</dd></div>
       <div><dt>${t('Saved')}</dt><dd>${backup.savedAt ? t('{date}, {time}', { date: longDate(backup.savedAt, backup.course.tz), time: clock(backup.savedAt, backup.course.tz, true) }) : t('Not known')}</dd></div>
       <div><dt>${t('Days')}</dt><dd>${days}</dd></div></dl>
       ${backup.skipped > 0 && html`<p class="note warn">${n(backup.skipped, '1 entry could not be read and is left out.', '{n} entries could not be read and are left out.')}</p>`}
-      ${replaced && html`<p class="note bad">${t('This replaces {name} and every day in its log. It cannot be undone.', { name: replaced })}</p>`}`}
+      ${replaced && html`<p class="note bad">${t('This replaces {name} and all of its records. It cannot be undone.', { name: replaced })}</p>`}`}
     ${error && html`<p class="note bad" role="alert">${error}</p>`}
     <div class="row">
       ${backup && html`<button class=${cx('btn', replaced ? 'danger' : 'main')} type="button" disabled=${busy} onClick=${restore}>${replaced ? t('Replace everything with this backup') : t('Restore this backup')}</button>`}
@@ -220,7 +221,7 @@ export function ConnectForm({ onDone }) {
     setError('');
     try {
       // The browser only lets this page talk to https, see the policy in index.html.
-      if (/^http:/i.test(link.trim()) && !link.trim().startsWith(location.origin)) throw new Error(t('This page can only reach a server with https. Open the link in a new tab instead, the server shows the board itself.'));
+      if (/^http:/i.test(link.trim()) && !link.trim().startsWith(location.origin)) throw new Error(t('This page can only connect to https servers. Open the link in a new tab instead.'));
       // A new server has no links yet, so its address alone is enough.
       if (!link.includes('#') && await isUnclaimed(link)) setFresh(link);
       else onDone(await connect(link));
@@ -229,7 +230,7 @@ export function ConnectForm({ onDone }) {
   };
   if (fresh) return html`<${ClaimForm} address=${fresh} onDone=${onDone} />`;
   return html`<form class="stack" onSubmit=${join}>
-    <${Field} label=${t('Link or address')} error=${error} hint=${t('Paste the whole link the manager gave you. For a new server, its address is enough.')}>
+    <${Field} label=${t('Link or address')} error=${error} hint=${t('Paste the full access link from your manager. For a new server, enter its address.')}>
       ${(/** @type {string} */ id) => html`<input id=${id} type="text" inputmode="url" autocomplete="off" spellcheck=${false} placeholder="https://golf.example.com/#k=..." value=${link} onInput=${(/** @type {any} */ e) => setLink(e.target.value)} />`}<//>
     <div><button class="btn main" type="submit" disabled=${busy || !link.trim()}>${busy ? t('Connecting') : t('Connect')}</button></div></form>`;
 }
@@ -257,31 +258,28 @@ function ClaimForm({ address, onDone }) {
     setBusy(false);
   };
   if (store) {
-    return html`<div class="stack"><p><b>${t('The server is yours.')}</b> ${t('Keep this link in a safe place, for example in your password manager. It brings you back in on another computer, or when this browser forgets you. It works like a key, so do not pass it on.')}</p>
-      <${CopyField} label=${t('Your link')} value=${ownLink(store)} />
+    return html`<div class="stack"><p><b>${t('You are now the manager.')}</b> ${t('Store this link securely, for example in a password manager. Use it to sign in on another computer or if this browser is cleared. Do not share it.')}</p>
+      <${CopyField} label=${t('Your link')} value=${store.link()} />
       <div><button class="btn main" type="button" onClick=${() => onDone(store)}>${t('Continue')}</button></div></div>`;
   }
   return html`<form class="stack" onSubmit=${take}>
-    <p>${t('This server has no manager yet. The first person who claims it becomes the manager, sets up the course, and gives a link to everybody else.')}</p>
-    <${Field} label=${t('Your name')} error=${error} hint=${t('Shown next to what you enter, so that others know who it was. You can leave it empty.')}>
+    <p>${t('This server has no manager yet. The first person to claim it becomes the manager, sets up the course and creates access links for staff.')}</p>
+    <${Field} label=${t('Your name')} error=${error} hint=${t('Shown next to your entries. Optional.')}>
       ${(/** @type {string} */ id) => html`<input id=${id} maxlength="40" autocomplete="off" value=${name} onInput=${(/** @type {any} */ e) => setName(e.target.value)} />`}<//>
     <div><button class="btn main" type="submit" disabled=${busy}>${t('Become the manager')}</button></div></form>`;
 }
 
-/** The link that opens this server as the same person. @param {ServerStore} store */
-export const ownLink = store => `${store.address || location.origin}/#k=${store.key}`;
-
 /** @param {{app: AppControl}} p */
-const Unclaimed = ({ app }) => html`<section class="panel start-single"><div class="panel-head"><h1>${t('Make this server yours')}</h1></div>
+const Unclaimed = ({ app }) => html`<section class="panel start-single"><div class="panel-head"><h1>${t('Claim this server')}</h1></div>
   <div class="panel-body"><${ClaimForm} address="" onDone=${(/** @type {ServerStore} */ s) => app.use(s, 'start')} /></div></section>`;
 
 /** On a device that may not set up anything. @param {{app: AppControl, store: ServerStore}} p */
 function NotYet({ app, store }) {
   const lost = store.health.state !== 'ok';
   const leave = async () => { store.close(); await disconnect(); await app.reopen('start'); };
-  return html`<section class="panel start-single"><div class="panel-head"><h1>${lost ? t('There is no answer from the server') : store.course ? t('This device belongs to {name}', { name: store.course.name }) : t('The course is not set up yet')}</h1></div>
+  return html`<section class="panel start-single"><div class="panel-head"><h1>${lost ? t('The server is not responding') : store.course ? t('This device is registered to {name}', { name: store.course.name }) : t('Course setup is not complete')}</h1></div>
     <div class="panel-body stack">
-      <p>${lost ? store.health.text : store.course ? t('Only the manager can set up a course on this server.') : t('The manager has to set it up first. The board opens here by itself as soon as it is ready.')}</p>
+      <p>${lost ? store.health.text : store.course ? t('Only the manager can set up a course on this server.') : t('Your manager needs to complete setup. The board opens here automatically when it is ready.')}</p>
       <div class="row">${store.course && html`<button class="btn main" type="button" onClick=${() => app.go('live')}>${t('Back to the board')}</button>`}
         ${lost && html`<button class="btn main" type="button" onClick=${() => store.sync()}>${t('Try again')}</button>`}
         <button class="btn" type="button" onClick=${leave}>${t('Disconnect this device')}</button></div>
@@ -301,19 +299,19 @@ function HolesStep({ draft, change, setDraft, now, back, next }) {
   const course = useMemo(() => (osm && mapped ? makeCourse({ name: osm.name, tz: 'UTC', pars: osm.pars, units: osm.units, loops: osm.loops, lines: osm.lines, map: osm.map }) : null), [osm, mapped]);
   const par = rows.reduce((s, r) => s + (Number(r.par) || 0), 0), length = rows.reduce((s, r) => s + (Number(r.length) || 0), 0), long = { length: length.toLocaleString(locale()) };
   return html`
-    <div class="start-title"><h1>${t('Check the holes')}</h1><p>${course ? t('Compare the pars and lengths with your scorecard. The pars matter most, they decide how long each hole should take.') : t('Type the pars from your scorecard. The lengths are optional, they make the goal for each hole more exact.')}</p></div>
+    <div class="start-title"><h1>${t('Confirm scorecard')}</h1><p>${course ? t('Compare with your scorecard. Par has the largest effect on time par for each hole.') : t('Enter pars from your scorecard. Yardages are optional and refine the time par for each hole.')}</p></div>
     <div class=${cx('start-holes', !course && 'by-hand')}>
       <div class="stack">
         <section class="panel panel-body start-fields">
-          <${Field} label=${t('Name of the course')} error=${tried && !draft.name.trim() ? t('Type the name of the course.') : ''}>${(/** @type {string} */ id) => html`<input id=${id} maxlength="80" autocomplete="off" value=${draft.name} aria-invalid=${tried && !draft.name.trim()} onInput=${(/** @type {any} */ e) => change({ name: e.target.value })} />`}<//>
-          ${osm && osm.courses.length > 1 && html`<${Field} label=${t('Course on this site')} hint=${t('Choose the one you want on the board.')}>${(/** @type {string} */ id) => html`<select id=${id} value=${osm.courses.find(c => osm.name === c.name)?.name ?? osm.courses[0].name}
+          <${Field} label=${t('Course name')} error=${tried && !draft.name.trim() ? t('Type the name of the course.') : ''}>${(/** @type {string} */ id) => html`<input id=${id} maxlength="80" autocomplete="off" value=${draft.name} aria-invalid=${tried && !draft.name.trim()} onInput=${(/** @type {any} */ e) => change({ name: e.target.value })} />`}<//>
+          ${osm && osm.courses.length > 1 && html`<${Field} label=${t('Course at this facility')} hint=${t('Select the course to use.')}>${(/** @type {string} */ id) => html`<select id=${id} value=${osm.courses.find(c => osm.name === c.name)?.name ?? osm.courses[0].name}
             onChange=${(/** @type {any} */ e) => setDraft(draftFrom({ .../** @type {Found} */ (found), course: /** @type {Found} */ (found).pick(e.target.value) }, draft))}>${osm.courses.map(c => html`<option value=${c.name}>${t('{name}, {n} holes', { name: c.name, n: c.holes })}</option>`)}</select>`}<//>`}
           ${!course && html`<${ByHand} draft=${draft} change=${change} />`}
-          <div class="field"><span class="label">${t('Lengths in')}</span><div><${Choice} label=${t('Unit')} value=${units} options=${[['yd', t('Yards')], ['m', t('Meters')]]} onChange=${(/** @type {'yd'|'m'} */ u) => { if (u !== units) change({ units: u, rows: inUnits(rows, u) }); }} /></div></div>
+          <div class="field"><span class="label">${t('Yardage units')}</span><div><${Choice} label=${t('Unit')} value=${units} options=${[['yd', t('Yards')], ['m', t('Meters')]]} onChange=${(/** @type {'yd'|'m'} */ u) => { if (u !== units) change({ units: u, rows: inUnits(rows, u) }); }} /></div></div>
           ${loops && loops.length > 1 && html`<fieldset class="start-loops"><legend class="label">${t('Names of the nines, in the order they are played')}</legend><div>${loops.map((l, k) => html`<input maxlength="20" aria-label=${t('Name of nine {n}', { n: k + 1 })} value=${l}
             onInput=${(/** @type {any} */ e) => { const all = loops.map((x, i) => (i === k ? e.target.value : x)); change({ loops: all, rows: rows.map((r, i) => ({ ...r, label: labelOf(i, all) })) }); }} />`)}</div></fieldset>`}
         </section>
-        ${osm && osm.warnings.length > 0 && html`<div class="note warn start-check"><b>${t('Please check')}</b><ul>${osm.warnings.map(w => html`<li>${said(w)}</li>`)}${osm.lines.length > 0 && !mapped && html`<li>${t('The map needs every hole, so the board starts without it. You can add the map later in the settings.')}</li>`}</ul></div>`}
+        ${osm && osm.warnings.length > 0 && html`<div class="note warn start-check"><b>${t('Review required')}</b><ul>${osm.warnings.map(w => html`<li>${said(w)}</li>`)}${osm.lines.length > 0 && !mapped && html`<li>${t('The map is incomplete, so the board starts without it. You can add a map later in Settings.')}</li>`}</ul></div>`}
         ${course && html`<section class="panel start-map" aria-label=${t('Course map')}><${EmptyMap} course=${course} now=${now} /></section>`}
       </div>
       <section class="panel" aria-labelledby="start-card"><div class="panel-head"><h2 id="start-card">${t('Scorecard')}</h2><p class="start-totals">${par > 0 && html`<b>${t('Par {par}', { par })}</b>`}${length > 0 && html`<span class="muted">${units === 'yd' ? t('{length} yards', long) : t('{length} meters', long)}</span>`}</p></div>
@@ -341,7 +339,7 @@ function ByHand({ draft, change }) {
     <div class="field"><span class="label">${t('Number of holes')}</span><div class="row"><${Choice} label=${t('Number of holes')} value=${other ? 0 : rows.length} options=${[...SIZES.map(s => [s, String(s)]), [0, t('Other')]]}
         onChange=${(/** @type {number} */ s) => { setOther(!s); if (s) resize(s); }} />
       ${other && html`<div class="start-count"><${NumberInput} aria-label=${t('Number of holes')} value=${rows.length} onChange=${(/** @type {number|null} */ v) => { if (v && v >= 1 && v <= 36 && Number.isInteger(v)) resize(v); }} /></div>`}</div></div>
-    <${Field} label=${t('All pars in one go')} error=${pars ? '' : t('Only pars from 3 to 7 belong here.')} hint=${line && pars ? n(pars.length, '1 par typed, for hole 1.', '{n} pars typed, for holes 1 to {n}.') : t('Type them one after the other, for example 4 4 3 5. Or fill in the scorecard, it moves on by itself.')}>
+    <${Field} label=${t('Enter all pars')} error=${pars ? '' : t('Only pars from 3 to 7 belong here.')} hint=${line && pars ? n(pars.length, '1 par entered, for hole 1.', '{n} pars entered, for holes 1 to {n}.') : t('Enter pars in order, for example 4 4 3 5, or fill in the scorecard.')}>
       ${(/** @type {string} */ id) => html`<input id=${id} inputmode="numeric" autocomplete="off" value=${line} onInput=${(/** @type {any} */ e) => type(e.target.value)} />`}<//>`;
 }
 
@@ -378,29 +376,31 @@ function PaceStep({ app, store, draft, change, search, look, keep, later, back }
     setError('');
     try {
       const { name } = course, logos = later();
-      if (store instanceof ServerStore) { await store.saveCourse(course); app.go('sheet'); } else app.use(await startLocal(course), 'sheet');
-      toast(t('{name} is ready. Add the groups of today to the tee sheet.', { name }));
+      // Checking in is what most come for. Where that needs work first, the tee sheet is the better beginning.
+      const next = isMapped(course) && (store instanceof ServerStore || await canHost()) ? 'checkin' : 'sheet';
+      if (store instanceof ServerStore) { await store.saveCourse(course); app.go(next); } else app.use(await startLocal(course), next);
+      toast(t('{name} is ready.', { name }));
       void logos?.then(([best]) => best && addLogo(app, name, best, spoken(search.site)));
     } catch (e) { setError(said(/** @type {Error} */ (e).message)); setBusy(false); }
   };
   const keepOld = async () => { const s = await new LocalStore().open(); await s.downloadBackup(); s.close(); };
   return html`
-    <div class="start-title"><h1>${t('Set the pace')}</h1><p>${t('These are good starting values. You can change all of them later in the settings.')}</p></div>
+    <div class="start-title"><h1>${t('Set time par')}</h1><p>${t('Recommended starting values. You can change them later in Settings.')}</p></div>
     <div class="start-pace">
-      <section class="panel" aria-labelledby="start-pace"><div class="panel-head"><h2 id="start-pace">${t('Tee times and goal')}</h2></div><div class="panel-body stack">
-        <${Field} label=${t('Minutes between tee times')} hint=${tight?.tone === 'warn' ? '' : tight?.text ?? t('7.5 means 7 and 8 minutes in turn.')}>${(/** @type {string} */ id) => html`<div class="start-short"><${NumberInput} id=${id} value=${draft.interval} onChange=${(/** @type {number|null} */ v) => change({ interval: v })} /></div>`}<//>
+      <section class="panel" aria-labelledby="start-pace"><div class="panel-head"><h2 id="start-pace">${t('Tee times and time par')}</h2></div><div class="panel-body stack">
+        <${Field} label=${t('Tee time interval, minutes')} hint=${tight?.tone === 'warn' ? '' : tight?.text ?? t('7.5 alternates 7 and 8 minutes.')}>${(/** @type {string} */ id) => html`<div class="start-short"><${NumberInput} id=${id} value=${draft.interval} onChange=${(/** @type {number|null} */ v) => change({ interval: v })} /></div>`}<//>
         ${tight?.tone === 'warn' && html`<p class="note warn" role="status">${tight.text}</p>`}
         <${GoalFields} count=${holes.length} cart=${goal.cart} walk=${goal.walk} advice=${advice.cart} onChange=${(/** @type {{cart: number|null, walk: number|null}} */ g) => change({ cart: g.cart ?? NaN, ...(Object.is(g.walk, goal.walk) ? {} : { walk: g.walk ?? NaN }) })} />
-        <${ZoneField} value=${draft.tz} now=${now} onChange=${(/** @type {string} */ tz) => change({ tz })} warning=${centre && isFarZone(draft.tz, centre[0], now) ? t('This zone does not seem to fit the place of the course. Choose the zone the course is in.') : ''} />
+        <${ZoneField} value=${draft.tz} now=${now} onChange=${(/** @type {string} */ tz) => change({ tz })} warning=${centre && isFarZone(draft.tz, centre[0], now) ? t('This time zone does not match the course location. Select the local time zone.') : ''} />
       </div></section>
       <div class="stack">
-        <section class="panel" aria-labelledby="start-brand"><div class="panel-head"><h2 id="start-brand">${t('Logo and color')}</h2></div>
+        <section class="panel" aria-labelledby="start-brand"><div class="panel-head"><h2 id="start-brand">${t('Branding')}</h2></div>
           <div class="panel-body stack"><${BrandFields} name=${draft.name} value=${draft.brand} search=${search} look=${look} onChange=${(/** @type {Draft['brand']} */ brand) => { keep(); change({ brand }); }} /></div></section>
-        ${course && html`<section class="panel" aria-labelledby="start-sum"><div class="panel-head"><h2 id="start-sum">${t('What this means')}</h2></div><${Outcome} course=${course} /></section>`}
+        ${course && html`<section class="panel" aria-labelledby="start-sum"><div class="panel-head"><h2 id="start-sum">${t('Projected schedule')}</h2></div><${Outcome} course=${course} /></section>`}
       </div>
     </div>
-    ${here && store.kind !== 'server' && html`<div class="note warn start-note row spread"><p>${t('This browser already has the course {name}. The new course takes its place. The days in the log stay.', { name: here })}</p><button class="btn small" type="button" onClick=${keepOld}>${t('Download a backup first')}</button></div>`}
-    <${Foot} back=${back} error=${error || (draft.interval === null || !course ? problem : '')} label=${busy ? t('Saving') : t('Save and open the tee sheet')} busy=${busy} onNext=${save} />`;
+    ${here && store.kind !== 'server' && html`<div class="note warn start-note row spread"><p>${t('This browser already has {name}. The new course replaces it. Daily records are kept.', { name: here })}</p><button class="btn small" type="button" onClick=${keepOld}>${t('Download a backup first')}</button></div>`}
+    <${Foot} back=${back} error=${error || (draft.interval === null || !course ? problem : '')} label=${busy ? t('Saving') : t('Save and continue')} busy=${busy} onNext=${save} />`;
 }
 
 /**
@@ -410,25 +410,25 @@ function PaceStep({ app, store, draft, change, search, look, keep, later, back }
 export function intervalNote(course, interval) {
   if (!interval) return null;
   const { hole, gap, interval: enough } = narrowest(course), values = { hole: course.holes[hole].label, gap, enough };
-  if (interval < gap) return { tone: 'warn', text: t('Hole {hole} can take a new group only every {gap} minutes, so with this interval everybody waits a little longer than the group before. {enough} minutes would leave some room.', values) };
-  if (interval < enough) return { tone: '', text: t('Just enough for hole {hole}, which takes a new group every {gap} minutes. {enough} minutes would leave some room.', values) };
+  if (interval < gap) return { tone: 'warn', text: t('Hole {hole} can only take a group every {gap} minutes. At this interval, delays build with each group. {enough} minutes would add a buffer.', values) };
+  if (interval < enough) return { tone: '', text: t('No margin on hole {hole}, which takes a group every {gap} minutes. {enough} minutes would add a buffer.', values) };
   return null;
 }
 
 /** @param {{count: number, cart: number|null, walk: number|null, advice?: number, onChange: (g: {cart: number|null, walk: number|null}) => void}} p */
-export const GoalFields = ({ count, cart, walk, advice, onChange }) => html`<fieldset class="start-goal"><legend class="label">${n(count, 'Goal for the round, in hours and minutes', 'Goal for {n} holes, in hours and minutes')}</legend>
+export const GoalFields = ({ count, cart, walk, advice, onChange }) => html`<fieldset class="start-goal"><legend class="label">${n(count, 'Time par for the round, in hours and minutes', 'Time par for {n} holes, in hours and minutes')}</legend>
   <div>${/** @type {const} */ ([['cart', t('Riding'), cart], ['walk', t('Walking'), walk]]).map(([key, name, value]) => html`<${Field} label=${name}>${(/** @type {string} */ id) => html`<${NumberInput} id=${id} inputmode="text" read=${readSpan} show=${showSpan} value=${value} onChange=${(/** @type {number|null} */ v) => onChange({ cart, walk, [key]: v })} />`}<//>`)}</div>
-  ${advice !== undefined && html`<p class="hint">${t('Suggested from the holes: {time}. It should be a time people can meet on a busy day.', { time: span(advice) })}</p>`}</fieldset>`;
+  ${advice !== undefined && html`<p class="hint">${t('Suggested from your scorecard: {time}. Set a time groups can meet on a full tee sheet.', { time: span(advice) })}</p>`}</fieldset>`;
 
 /** @param {{course: Course}} p */
 function Outcome({ course }) {
   const { hole, gap } = narrowest(course), first = Date.UTC(2026, 5, 13, 7);
   return html`<dl class="settings-facts in-panel">
     <div><dt>${t('Course')}</dt><dd>${t('{n} holes, par {par}', { n: course.routes[0].holes.length, par: parOf(course) })}</dd></div>
-    <div><dt>${t('Groups an hour')}</dt><dd>${(60 / course.interval).toFixed(1).replace('.0', '')}</dd></div>
+    <div><dt>${t('Groups per hour')}</dt><dd>${(60 / course.interval).toFixed(1).replace('.0', '')}</dd></div>
     <div><dt>${t('Start at {time}, finish by', { time: clock(first, 'UTC') })}</dt><dd>${clock(first + course.goal.cart * MINUTE, 'UTC')}</dd></div>
-    <div><dt>${t('Narrowest hole')}</dt><dd>${t('Hole {hole}, a group every {gap} min', { hole: course.holes[hole].label, gap })}</dd></div>
-    <div><dt>${t('Map')}</dt><dd>${isMapped(course) ? t('Included') : t('None, can be added later')}</dd></div></dl>`;
+    <div><dt>${t('Bottleneck hole')}</dt><dd>${t('Hole {hole}, a group every {gap} min', { hole: course.holes[hole].label, gap })}</dd></div>
+    <div><dt>${t('Map')}</dt><dd>${isMapped(course) ? t('Included') : t('None. Can be added later')}</dd></div></dl>`;
 }
 
 /** @param {{back: () => void, onNext: () => void, label: string, error?: string, busy?: boolean}} p */

@@ -130,15 +130,15 @@ export function rowProblem(rows, columns) {
     const [low, high] = LIMITS[key], values = { hole: row.label, low, high };
     return key === 'par' ? t('Hole {hole} needs a par from {low} to {high}.', values)
       : key === 'length' ? t('Hole {hole} needs a length from {low} to {high}, or nothing.', values)
-      : key === 'mins' ? t('Hole {hole} needs a goal from {low} to {high} minutes.', values)
-      : t('Hole {hole} needs a gap from {low} to {high} minutes.', values);
+      : key === 'mins' ? t('Hole {hole} needs a time par from {low} to {high} minutes.', values)
+      : t('Hole {hole} needs a minimum gap from {low} to {high} minutes.', values);
   }
   return '';
 }
 
 /** @param {Column} key @param {string} hole */
 const cellName = (key, hole) => (key === 'par' ? t('Par of hole {hole}', { hole }) : key === 'length' ? t('Length of hole {hole}', { hole })
-  : key === 'mins' ? t('Minutes for hole {hole}', { hole }) : t('Minutes between two groups on hole {hole}', { hole }));
+  : key === 'mins' ? t('Time par for hole {hole}, in minutes', { hole }) : t('Minimum gap on hole {hole}, in minutes', { hole }));
 
 /**
  * A scorecard, nine holes to a table. One digit in a par moves on to the next
@@ -148,7 +148,7 @@ const cellName = (key, hole) => (key === 'par' ? t('Par of hole {hole}', { hole 
  */
 export function Scorecard({ rows, units, columns, titles = null, quiet = false, onChange }) {
   const root = useRef(/** @type {HTMLDivElement|null} */ (null));
-  const heads = { par: t('Par'), length: units === 'yd' ? t('Yards') : t('Meters'), mins: t('Goal, min'), gap: t('Gap, min') };
+  const heads = { par: t('Par'), length: units === 'yd' ? t('Yards') : t('Meters'), mins: t('Time par, min'), gap: t('Min. gap, min') };
   const go = (/** @type {Column} */ key, /** @type {number} */ i) => {
     const next = /** @type {HTMLInputElement|null|undefined} */ (root.current?.querySelector(`[data-cell="${key}-${i}"]`));
     next?.focus();

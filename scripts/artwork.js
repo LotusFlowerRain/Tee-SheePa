@@ -44,21 +44,35 @@ const PHONE = `.phone { padding: 9px; border-radius: 42px; background: #10201a; 
 .glass { border-radius: 33px; overflow: hidden; padding: 26px 0 16px; }`;
 
 /** The opening picture. @param {(name: string) => string} shot  a picture as an address */
-export const hero = shot => page(`${GROUND}${PHONE}
-.ground { width: 1280px; height: 924px; } .window { left: 28px; top: 28px; width: 1180px; } .phone { position: absolute; right: 24px; top: 628px; width: 264px; }`,
-`<div class="ground">${courseLines()}<div class="window"><img src="${shot('live-board')}"></div>${phone(shot('golfer-2'))}</div>`);
+export const hero = shot => page(`${GROUND}${PHONE} .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ground { width: 1280px; height: 900px; } .window { left: 44px; top: 112px; width: 1050px; } .phone { position: absolute; right: 32px; top: 292px; width: 268px; }`,
+`<div class="ground"><img class="photo" src="${shot('photo-green')}"><div class="window"><img src="${shot('live-board')}"></div>${phone(shot('golfer-2'))}</div>`);
 
 /** What chat programs show next to a link. @param {(name: string) => string} shot @param {string} icon */
 export const preview = (shot, icon) => page(`${GROUND}
 .ground { width: 1280px; height: 640px; } .window { left: 560px; top: 84px; width: 1010px; }
 .words { position: absolute; left: 64px; top: 128px; width: 440px; color: #fff; } .words svg { width: 92px; height: 92px; }
 h1 { font-size: 66px; font-weight: 700; letter-spacing: -.02em; margin: 22px 0 14px; } p { font-size: 31px; line-height: 1.32; color: #d9e8e1; text-wrap: balance; }`,
-`<div class="ground">${courseLines()}<div class="window"><img src="${shot('live-board')}"></div><div class="words">${icon}<h1>Tee-SheePa</h1><p>Finds the group that holds everybody up, not the groups stuck behind it.</p></div></div>`);
+`<div class="ground">${courseLines()}<div class="window"><img src="${shot('live-board')}"></div><div class="words">${icon}<h1>Tee-SheePa</h1><p>Pace of play management for golf operations.</p></div></div>`);
+
+const PHOTO = `.ground { position: relative; overflow: hidden; background: #1b4a3b; } .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.window { position: absolute; border-radius: 12px; overflow: hidden; box-shadow: 0 34px 90px rgb(4 20 14 / .55), 0 2px 8px rgb(4 20 14 / .35); } .window img, .phone img { display: block; width: 100%; }
+.phone { position: absolute; }`;
 
 /** The screens for people on the course. The words under them are in the README. @param {(name: string) => string} shot */
-export const phones = shot => page(`${GROUND}${PHONE}
-.ground { width: 1280px; height: 790px; display: flex; justify-content: center; align-items: center; gap: 60px; } .phone { position: relative; width: 330px; }`,
-`<div class="ground">${courseLines()}${phone(shot('marshal'), '#fff')}${phone(shot('golfer-1'))}${phone(shot('golfer-2'))}</div>`);
+export const phones = shot => page(`${PHOTO}${PHONE} .phone { position: relative; width: 330px; } .ground { width: 1280px; height: 790px; } .row { position: relative; height: 100%; display: flex; justify-content: center; align-items: center; gap: 60px; }`,
+`<div class="ground"><img class="photo" src="${shot('photo-fairway')}" style="object-position: 0 70%"><div class="row">${phone(shot('marshal'), '#fff')}${phone(shot('golfer-1'))}${phone(shot('golfer-2'))}</div></div>`);
+
+/** The card on the counter and the phone that scanned it. @param {(name: string) => string} shot */
+export const counter = shot => page(`${PHOTO}${PHONE} .ground { width: 1280px; height: 790px; } .paper { position: absolute; left: 250px; top: 62px; width: 430px; background: #fff; border-radius: 4px; box-shadow: 0 34px 80px rgb(4 20 14 / .5); padding: 14px; } .paper img { display: block; width: 100%; } .phone { left: 772px; top: 78px; width: 316px; }`,
+`<div class="ground"><img class="photo" src="${shot('photo-path')}"><div class="paper"><img src="${shot('counter-card')}"></div>${phone(shot('golfer-1'))}</div>`);
+
+/** The first picture of the film, also for an email, where a film cannot play. @param {(name: string) => string} shot */
+export const poster = shot => page(`${PHOTO} .ground { width: 1920px; height: 1080px; color: #fff; } .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 28 21 / .88), rgb(8 28 21 / .6) 45%, rgb(8 28 21 / .1)); }
+.words { position: absolute; left: 90px; top: 210px; width: 700px; } h1 { font-size: 88px; line-height: 1.02; letter-spacing: -.025em; } p { font-size: 38px; line-height: 1.3; margin-top: 28px; color: #dce9e3; }
+.window { left: 850px; top: 150px; width: 1240px; } .play { display: flex; align-items: center; gap: 26px; margin-top: 56px; font-size: 38px; font-weight: 650; } .play svg { width: 124px; filter: drop-shadow(0 8px 24px rgb(4 20 14 / .5)); }`,
+`<div class="ground"><img class="photo" src="${shot('photo-green')}"><div class="shade"></div><div class="window"><img src="${shot('live-board')}"></div>
+<div class="words"><h1>Know which group is out of position.</h1><p>Pace of play management for golf operations.</p><div class="play"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#fff"/><path d="M40 30v40l33-20z" fill="#1b6b50"/></svg>Watch the 1 minute demo</div></div></div>`);
 
 /** Why late is not the same as slow. @param {boolean} dark */
 export function figure(dark) {
@@ -92,7 +106,7 @@ export function figure(dark) {
   const hours = [8, 9, 10].map(h => atTime(DEMO_DAY, h * 60, demo.course.tz));
   const bars = late.map(v => {
     const own = Math.max(0, Math.round(v.own)), held = Math.max(0, Math.round(v.over) - own);
-    return `<div class="row"><b>${v.group.name}</b><div class="bar">${own ? `<i class="slow" style="width:${(own / most) * 70}%"></i>` : ''}${held ? `<i class="wait" style="width:${(held / most) * 70}%"></i>` : ''}<span class="${own ? 'slow' : 'wait'}">${own ? `${own} min slow play` : `${held} min waiting`}</span></div></div>`;
+    return `<div class="row"><b>${v.group.name}</b><div class="bar">${own ? `<i class="slow" style="width:${(own / most) * 70}%"></i>` : ''}${held ? `<i class="wait" style="width:${(held / most) * 70}%"></i>` : ''}<span class="${own ? 'slow' : 'wait'}">${own ? `${own} min slow play` : `${held} min held up`}</span></div></div>`;
   }).join('');
   return page(`.fig { width: 1280px; padding: 34px 38px 32px; background: ${c.card}; border: 1px solid ${c.line}; border-radius: 14px; color: ${c.ink}; display: grid; grid-template-columns: 800px 1fr; gap: 44px; }
 h2 { font-size: 24px; font-weight: 650; letter-spacing: -.005em; } p { font-size: 18px; line-height: 1.4; color: ${c.ink2}; margin-top: 4px; }
@@ -102,11 +116,11 @@ svg { display: block; margin-top: 22px; overflow: visible; } path { fill: none; 
 .room, .lead { stroke: ${c.ink2}; stroke-width: 1.4; } .lead { stroke: ${c.other}; }
 .rows { margin-top: 26px; display: grid; gap: 24px; } .row b { font-size: 19px; font-weight: 600; } .bar { display: flex; align-items: center; gap: 2px; margin-top: 6px; } .bar i { height: 22px; border-radius: 0 4px 4px 0; } i.slow { background: ${c.slow}; } i.wait { background: ${c.wait}; } .bar span { font-size: 18px; font-weight: 600; margin-left: 9px; white-space: nowrap; }
 .end { margin-top: 28px; padding-top: 20px; border-top: 1px solid ${c.line}; color: ${c.ink}; font-size: 19px; }`,
-`<div class="fig"><div><h2>One slow group bends every line behind it</h2><p>Each line is a group on its way down the course, from hole 1 at the top.</p>
+`<div class="fig"><div><h2>One group out of position delays every group behind it</h2><p>Each line is one group's progress down the course, from hole 1 at the top.</p>
 <svg width="800" height="${H + 34}" viewBox="-34 0 800 ${H + 34}"><defs><clipPath id="k"><rect width="${W + 1}" height="${H}"/></clipPath></defs>
 ${Array.from({ length: HOLES + 1 }, (_, k) => `<line x1="0" x2="${W}" y1="${y(k)}" y2="${y(k)}" class="grid"/>${k < HOLES ? `<text x="-14" y="${y(k + .5) + 5}" text-anchor="end">${k + 1}</text>` : ''}`).join('')}
 ${hours.map((t, k) => `<line x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H}" class="grid"/><text x="${x(t)}" y="${H + 24}" text-anchor="middle">${8 + k} AM</text>`).join('')}<text x="${W}" y="${H + 24}" text-anchor="middle">10:18</text>
 <g clip-path="url(#k)">${lines}</g>${dots}${names}
-<path class="room" d="M${W + 8} ${y(slow.pos) + 20}h7V${y(ahead.pos) - 3}h-7"/><text x="${W + 32}" y="${(y(slow.pos) + y(ahead.pos)) / 2 + 14}">open holes</text></svg></div>
-<div><h2>Four are late. One is slow.</h2><p>At 10:18, 5 minutes or more over the goal</p><div class="rows">${bars}</div><p class="end">A visit to ${slow.group.name} helps everybody behind them. A visit to the others changes little.</p></div></div>`);
+<path class="room" d="M${W + 8} ${y(slow.pos) + 20}h7V${y(ahead.pos) - 3}h-7"/><text x="${W + 32}" y="${(y(slow.pos) + y(ahead.pos)) / 2 + 14}">open holes ahead</text></svg></div>
+<div><h2>Four groups over time par. One out of position.</h2><p>At 10:18 AM, 5 minutes or more over time par</p><div class="rows">${bars}</div><p class="end">Dispatching a marshal to ${slow.group.name} recovers time for every group behind. Contacting the others does not.</p></div></div>`);
 }

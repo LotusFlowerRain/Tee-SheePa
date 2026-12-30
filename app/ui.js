@@ -29,7 +29,7 @@ const ICONS = {
   right: 'M8 4.500 13.500 10 8 15.500',
   down: 'M4.500 8 10 13.500 15.500 8',
   phone: 'M6.500 2.500h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1ZM9 15h2',
-  tracker: 'M10 17.500s5.500-5 5.500-9a5.500 5.500 0 0 0-11 0c0 4 5.500 9 5.500 9ZM10 10.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  pin: 'M10 17.500s5.500-5 5.500-9a5.500 5.500 0 0 0-11 0c0 4 5.500 9 5.500 9ZM10 10.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
   play: 'M6 4.200v11.600L15.500 10 6 4.200Z',
   pause: 'M6.500 4.500v11M13.500 4.500v11',
   download: 'M10 3v9m-3.800-3.500L10 12.300l3.800-3.800M3.500 13.500v3h13v-3',
@@ -85,28 +85,98 @@ export function useMedia(query) {
   return fits;
 }
 
+/** Wide enough for the desk layout: a map and a list beside it. Below it, everything is made for one thumb. */
+export const DESK = '(min-width: 761px)';
+/** iPhones show what is pressed only on pages that listen for a touch. */
+if (typeof document !== 'undefined') document.addEventListener('touchstart', () => {}, { passive: true });
+
+/** How far down something is drawn at this moment, also in the middle of a movement. @param {HTMLElement} el */
+const downOf = el => new DOMMatrix(getComputedStyle(el).transform).m42;
 /**
- * A dialog in the middle, or sliding in from the side. Escape and a click outside close it.
+ * A sheet that goes with the finger on its head, and is let go where the finger was heading.
+ * @param {HTMLElement} el what moves @param {HTMLElement} grip what is held @param {(at: number) => void} end  pixels below its highest place
+ */
+export function followFinger(el, grip, end) {
+  /** @type {{id: number, y: number, from: number, last: number, time: number, speed: number, moved: boolean}|null} */
+  let held = null;
+  const down = (/** @type {PointerEvent} */ e) => { if (!e.button) held = { id: e.pointerId, y: e.clientY, from: downOf(el), last: e.clientY, time: e.timeStamp, speed: 0, moved: false }; };
+  const move = (/** @type {PointerEvent} */ e) => {
+    if (held?.id !== e.pointerId) return;
+    if (!held.moved) {
+      if (Math.abs(e.clientY - held.y) < 6) return; // a tap on a button in the head
+      held.moved = true;
+      grip.setPointerCapture(held.id);
+      el.style.transition = el.style.animation = 'none';
+    }
+    const ms = Math.max(1, e.timeStamp - held.time);
+    held.speed = held.speed * 0.4 + ((e.clientY - held.last) / ms) * 0.6;
+    held.last = e.clientY;
+    held.time = e.timeStamp;
+    el.style.transform = `translateY(${Math.max(0, held.from + e.clientY - held.y)}px)`;
+  };
+  const up = (/** @type {PointerEvent} */ e) => {
+    if (held?.id !== e.pointerId) return;
+    const { moved, from, y, last, speed, time } = held;
+    held = null;
+    if (!moved) return;
+    el.style.transition = '';
+    end(Math.max(0, from + last - y + (e.timeStamp - time < 80 ? speed * 150 : 0)));
+  };
+  // On the window: a quick mouse is off the head before the first movement is told.
+  /** @type {[EventTarget, string, (e: any) => void][]} */
+  const all = [[grip, 'pointerdown', down], [globalThis, 'pointermove', move], [globalThis, 'pointerup', up], [globalThis, 'pointercancel', up]];
+  for (const [on, name, f] of all) on.addEventListener(name, f);
+  return () => { for (const [on, name, f] of all) on.removeEventListener(name, f); };
+}
+
+/** What somebody should know who has a dialog open, because it covers the rest of the page. @type {string} */
+let news = '';
+/** @type {Set<(text: string) => void>} */
+const newsListeners = new Set();
+/** @param {string} text  empty when there is nothing */
+export function setNews(text) { if (text !== news) { news = text; newsListeners.forEach(f => f(text)); } }
+
+/**
+ * A dialog in the middle, or sliding in from the side. On a phone it is a sheet that comes up from below, over the
+ * screen it belongs to. Escape and a click outside close it, and on a phone a pull on its head.
  * @param {{title: any, onClose: () => void, side?: boolean, wide?: boolean, narrow?: boolean, children?: any}} p
  */
 export function Dialog({ title, onClose, side = false, wide = false, narrow = false, children }) {
   const ref = useRef(/** @type {HTMLDialogElement|null} */ (null));
-  const id = useId();
+  const id = useId(), [said, setSaid] = useState(news);
+  const close = useRef(onClose), leaving = useRef(false);
+  close.current = onClose;
+  /** On a phone it goes the way it came. */
+  const leave = () => {
+    const el = ref.current;
+    if (!el || matchMedia(`${DESK}, (prefers-reduced-motion: reduce)`).matches) { close.current(); return; }
+    if (leaving.current) return;
+    leaving.current = true;
+    el.style.animation = 'none';
+    el.style.transform = `translateY(${downOf(el)}px)`;
+    void el.offsetHeight; // from here on, and not from where it began
+    el.classList.add('leaving');
+    el.style.transform = 'translateY(100%)';
+    setTimeout(() => close.current(), 200);
+  };
+  useEffect(() => { newsListeners.add(setSaid); return () => { newsListeners.delete(setSaid); }; }, []);
   useEffect(() => {
     const el = ref.current, before = /** @type {HTMLElement|null} */ (document.activeElement);
     if (el && !el.open) el.showModal();
     // The dialog is gone from the page by now, so the browser does not know where the person was.
-    return () => { el?.close(); if (before?.isConnected) before.focus({ preventScroll: true }); };
+    const free = el && !matchMedia(DESK).matches && followFinger(el, /** @type {HTMLElement} */ (el.firstElementChild), at => { if (at > el.offsetHeight / 3) leave(); else el.style.transform = ''; });
+    return () => { if (free) free(); el?.close(); if (before?.isConnected) before.focus({ preventScroll: true }); };
   }, []);
   return html`
-    <dialog ref=${ref} class=${side ? 'side' : cx('box', wide && 'wide', narrow && 'narrow')} aria-labelledby=${id} onCancel=${(/** @type {Event} */ e) => { e.preventDefault(); onClose(); }}
+    <dialog ref=${ref} class=${side ? 'side' : cx('box', wide && 'wide', narrow && 'narrow')} aria-labelledby=${id} onCancel=${(/** @type {Event} */ e) => { e.preventDefault(); leave(); }}
       onPointerDown=${(/** @type {PointerEvent} */ e) => {
         if (!ref.current || e.target !== ref.current) return;
         const b = ref.current.getBoundingClientRect();
-        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) onClose();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) leave();
       }}>
       <div class="dialog-head"><h2 id=${id}>${title}</h2>
-        <button class="btn icon small quiet" type="button" onClick=${onClose} aria-label=${t('Close')}><${Icon} name="close" /></button></div>
+        <button class="btn icon small quiet" type="button" onClick=${leave} aria-label=${t('Close')}><${Icon} name="close" /></button></div>
+      ${said && html`<button class="dialog-news" type="button" onClick=${leave}><${Icon} name="phone" size=${16} /><span>${said}</span></button>`}
       <div class="dialog-body">${children}</div>
       <${Toasts} />
     </dialog>`;
@@ -192,7 +262,8 @@ export function toast(text, act, word = t('Undo')) {
   setTimeout(() => setToasts(toasts.filter(x => x.id !== id)), act ? 8000 : 4500);
 }
 
-export const clearToasts = () => { if (toasts.length) setToasts([]); };
+/** "Undo" writes into the day on screen, so it goes when the day does. What only says something may stay. */
+export const clearToasts = () => { if (toasts.some(x => x.act)) setToasts(toasts.filter(x => !x.act)); };
 
 export function Toasts() {
   const [list, set] = useState(toasts);

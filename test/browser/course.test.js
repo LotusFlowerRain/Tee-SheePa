@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { pointAlong, planAround } from '../../core/geo.js';
 import { fileOf, readIndex, readSite } from '../../core/library.js';
-import { NOON, openChrome, startApp, startServer } from './helpers.js';
+import { NOON, openChrome, startApp, startServer, startShared } from './helpers.js';
 
 /** @type {Awaited<ReturnType<typeof startApp>>} */
 let app;
@@ -38,10 +38,10 @@ const realErrors = () => chrome.errors.filter(e => !/^404 https:\/\/favicon\.vem
 async function setUp(page, name) {
   await page.getByLabel('Search for a course by name or town').fill(name);
   await page.locator('.start-places button').first().click();
-  await page.getByRole('heading', { name: 'Check the holes' }).waitFor();
+  await page.getByRole('heading', { name: 'Confirm scorecard' }).waitFor();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Save and open the tee sheet' }).click();
-  await page.getByRole('heading', { name: 'Tee sheet' }).waitFor();
+  await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByText('is ready.').waitFor();
 }
 
 /** A tee sheet around the present moment, as somebody would paste it. */
@@ -52,6 +52,7 @@ const sheet = () => {
 
 /** @param {import('playwright-core').Page} page */
 async function importSheet(page) {
+  await page.getByRole('link', { name: 'Tee sheet' }).first().click();
   await page.getByRole('button', { name: 'Import' }).first().click();
   await page.locator('dialog textarea').fill(sheet());
   await page.locator('dialog').getByText('Phone').waitFor(); // says what it leaves out
@@ -96,12 +97,12 @@ test('the logo comes from the website of the course, and colors the sidebar', as
   await page.goto(`${app.url}/#/start`);
   await page.getByLabel('Search for a course by name or town').fill('torrey pines south');
   await page.locator('.start-places button').first().click();
-  await page.getByRole('heading', { name: 'Check the holes' }).waitFor();
+  await page.getByRole('heading', { name: 'Confirm scorecard' }).waitFor();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('Found on torreypines.com.').waitFor();
   // What the manager chooses while the search runs again stays.
   slow = 1500;
-  await page.getByRole('button', { name: 'Find the logo' }).click();
+  await page.getByRole('button', { name: 'Find logo' }).click();
   await page.getByLabel('Color', { exact: true }).fill('#663399');
   await page.getByText('Found on torreypines.com.').waitFor();
   assert.equal(await page.getByLabel('Color', { exact: true }).inputValue(), '#663399');
@@ -109,7 +110,7 @@ test('the logo comes from the website of the course, and colors the sidebar', as
   await page.locator('.brand-choice').first().click();
   assert.equal(await page.locator('.brand-choice[aria-pressed="true"]').count(), 1);
   assert.match(await page.getByLabel('Color', { exact: true }).inputValue(), /^#1[0-4]4[3-7]7[89abc]$/);
-  await page.getByRole('button', { name: 'Save and open the tee sheet' }).click();
+  await page.getByRole('button', { name: 'Save and continue' }).click();
   await page.locator('.rail .course img').waitFor();
   assert.match(await page.locator('.rail .course img').getAttribute('src') ?? '', /^data:image\/(webp|png);base64,/);
   // It is stored with the course: nobody is asked again.
@@ -137,7 +138,7 @@ test('the app opens and keeps working without any connection', async () => {
   await page.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === 'activated' && await caches.has('tee-sheepa-current'));
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole('button', { name: 'Davis Corp is holding up play' }).waitFor();
+  await page.getByRole('button', { name: 'Davis Corp is out of position' }).waitFor();
   await page.goto(`${server.url}/#/sheet`);
   await page.getByText('Martinez').first().waitFor();
   assert.deepEqual(realErrors(), []);
@@ -146,7 +147,7 @@ test('the app opens and keeps working without any connection', async () => {
 test('a manager, a marshal on a phone, and a television share one server', async () => {
   const desk = await (await person()).newPage();
   await desk.goto(server.url);
-  await desk.getByRole('heading', { name: 'Make this server yours' }).waitFor();
+  await desk.getByRole('heading', { name: 'Claim this server' }).waitFor();
   await desk.getByLabel('Your name').fill('Alex');
   await desk.getByRole('button', { name: 'Become the manager' }).click();
   await desk.getByRole('button', { name: 'Continue' }).click();
@@ -156,7 +157,7 @@ test('a manager, a marshal on a phone, and a television share one server', async
   await desk.goto(`${server.url}/#/settings/people`);
   /** @param {string} role @param {string} name */
   const linkFor = async (role, name) => {
-    await desk.getByRole('button', { name: 'Add a person or a screen' }).click();
+    await desk.getByRole('button', { name: 'Add user or device' }).click();
     const box = desk.locator('dialog');
     await box.getByLabel('Name').fill(name);
     await box.getByText(role, { exact: true }).first().click();
@@ -167,13 +168,13 @@ test('a manager, a marshal on a phone, and a television share one server', async
     return link;
   };
   const marshalLink = await linkFor('Marshal', 'Sam');
-  const tvLink = await linkFor('Display', 'Bar');
+  const tvLink = await linkFor('Display only', 'Bar');
 
   const phone = await (await person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
   await phone.goto(marshalLink);
   await phone.getByRole('heading', { name: 'I am at hole 1' }).waitFor();
   assert.doesNotMatch(phone.url(), /k=/, 'the key is out of the address bar');
-  await phone.getByRole('button', { name: 'Somebody else is here' }).click();
+  await phone.getByRole('button', { name: 'Record another group here' }).click();
   const evans = phone.locator('.passing li', { hasText: 'Evans' });
   await Promise.all([phone.waitForResponse(r => r.url().endsWith('/api/events')), evans.getByRole('button', { name: 'Green' }).click()]);
   await phone.getByText(/^Evans.* seen on 1$/).waitFor();
@@ -184,37 +185,62 @@ test('a manager, a marshal on a phone, and a television share one server', async
   await desk.locator('dialog').getByText('Seen on hole 1').waitFor();
   await desk.locator('dialog').getByText('Sam').first().waitFor();
 
-  // A golfer stands on the first fairway and scans the poster.
-  await desk.goto(`${server.url}/#/settings/phones`);
-  await desk.getByRole('button', { name: 'Turn it on' }).click();
-  const poster = await desk.getByLabel('Address of the page').inputValue();
+  // A golfer scans the code on the counter. A card comes up at the desk, without a new question to the server.
+  await desk.goto(`${server.url}/#/checkin`);
+  await desk.getByRole('button', { name: 'Turn on' }).click();
+  const poster = await desk.getByLabel('Check-in page address').inputValue();
   assert.match(poster, /\/round\.html#[\w-]{16}$/);
+  // Whoever plans tomorrow at the counter hears of it too.
+  await desk.goto(`${server.url}/#/sheet`);
+  await desk.getByRole('button', { name: 'Next day' }).click();
   const inHand = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, permissions: ['geolocation'], geolocation: await onHole('Pebble Beach Golf Course', 0, 0.4) };
   const golfer = await person(inHand);
+  // A browser without a real screen refuses to keep it on.
+  await golfer.addInitScript(() => { Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => ({ release: async () => {} }) } }); });
   const own = await golfer.newPage();
   await own.goto(poster);
-  await own.locator('.times button').last().click();
+  await own.getByLabel('Your name').fill('Rosa');
   assert.doesNotMatch(await own.locator('body').innerText(), /Evans|Adams/);
-  await own.getByRole('button', { name: 'Share my position' }).click();
-  await own.getByText('The pro shop sees your group on hole 1.').waitFor();
+  await own.getByRole('button', { name: 'Check in and share my location' }).click();
+  await own.getByText('The golf shop can see your position on the course.').waitFor();
+  await own.getByLabel('Keep screen on').check();
+  const number = await own.locator('.number b').innerText(), card = desk.locator('.desk-card');
+  await card.getByText('Rosa has checked in').waitFor();
+  await card.getByRole('button', { name: 'Back to today' }).click();
+  await desk.goto(`${server.url}/#/live`);
+  assert.equal(await card.locator('.phone-number').innerText(), number, 'the same number on both screens');
+  await card.getByLabel('Golfer name').fill('Rosa Evans');
+  assert.match(await card.locator('.who-pick.on').innerText(), /Evans/, 'the name finds the booking');
+  await card.getByRole('button', { name: 'Check in' }).click();
+  await desk.getByText('Rosa Evans checked in for').waitFor();
+  await own.getByText('The golf shop can see your group on hole 1.').waitFor();
+  await own.getByText('Check-in complete, Rosa Evans.').waitFor();
+  assert.equal(await own.getByLabel('Keep screen on').isChecked(), true, 'the pro shop typing a name does not switch the screen off');
   const far = Number(await own.locator('.far b').innerText());
   assert.ok(far > 150 && far < 290, `${far} yards from the first fairway to the green`);
-  await desk.goto(`${server.url}/#/live`);
   await desk.reload(); // sooner than the next question to the server
-  await desk.locator('.phone-dot').waitFor();
+  await desk.locator('.phone-dot', { hasText: 'Rosa Evans' }).waitFor();
   await desk.locator('.pace tr', { hasText: 'Evans' }).click();
-  await desk.locator('dialog').getByText('1 connected').waitFor();
+  await desk.locator('dialog .phones-list').getByText('Rosa Evans').waitFor();
   // The page can be closed and opened again.
   await own.reload();
-  await own.getByText('The pro shop sees your group on hole 1.').waitFor();
-  // Another one of the group has a browser that keeps nothing.
+  await own.getByText('The golf shop can see your group on hole 1.').waitFor();
+  // Another one of the group has a browser that keeps nothing, and gets the code of the group.
+  await desk.locator('dialog').getByRole('button', { name: 'Group check-in code' }).click();
+  await desk.locator('dialog .phones-code').waitFor({ timeout: 1500 }).catch(() => {}); // on localhost there is only the reason why not
   const strict = await person(inHand);
   await strict.addInitScript(() => { Object.defineProperty(globalThis, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
   const second = await strict.newPage();
   await second.goto(poster);
-  await second.locator('.times button').last().click();
-  await second.getByRole('button', { name: 'Share my position' }).click();
-  await second.getByText('The pro shop sees your group on hole 1.').waitFor();
+  await second.getByRole('button', { name: 'Check in and share my location' }).click();
+  await second.getByText('The golf shop can see your position on the course.').waitFor();
+  await desk.keyboard.press('Escape');
+  await desk.goto(`${server.url}/#/checkin`);
+  await desk.locator('.checkin-waiting').getByRole('button', { name: 'Check in' }).click();
+  await desk.getByText('Select a group or create a new one.').waitFor(); // nobody is put with strangers by pressing Enter
+  await desk.locator('.checkin-waiting .who-pick', { hasText: 'Evans' }).click();
+  await desk.locator('.checkin-waiting').getByRole('button', { name: 'Check in' }).click();
+  await second.getByText('The golf shop can see your group on hole 1.').waitFor();
   // Golfers decide when it ends, also without a signal. Then the page says the truth and does it later.
   // The first request after the signal is back often fails, and must not cost the golfer a long wait.
   for (const [context, page] of /** @type {const} */ ([[golfer, own], [strict, second]])) {
@@ -222,18 +248,82 @@ test('a manager, a marshal on a phone, and a television share one server', async
     await page.route('**/api/round', route => (route.request().method() === 'DELETE' && fails-- > 0 ? route.abort() : route.fallback()));
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Stop sharing' }).click();
-    await page.getByText('Nothing more is sent. Your last position is deleted as soon as there is a signal').waitFor();
+    await page.getByRole('button', { name: 'Stop sharing now' }).click();
+    await page.getByText('Sharing is off. Your last position will be deleted when service returns').waitFor();
     fails = 1;
     await context.setOffline(false);
-    await page.getByText('Your position is deleted.').waitFor();
+    await page.getByText('Your position has been deleted.').waitFor();
   }
   await desk.reload();
-  await desk.locator('.pace tr', { hasText: 'Evans' }).click();
-  await desk.locator('dialog').getByText('None connected').waitFor();
+  await desk.getByText('No phone check-ins today.').waitFor();
 
   const tv = await (await person()).newPage();
   await tv.goto(tvLink);
   await tv.locator('.tv').getByText('Next on the tee').waitFor();
   assert.doesNotMatch(await tv.locator('body').innerText(), /Evans|Adams/);
   assert.deepEqual(realErrors(), []);
+});
+
+test('without a server of its own, a course goes online with one press, and needs no tee sheet', async () => {
+  const site = await startShared();
+  try {
+    const desk = await (await person()).newPage();
+    await desk.goto(`${site.url}/#/start`);
+    assert.equal(await desk.getByText('already has a manager').count(), 0, 'everybody is welcome here');
+    const second = await desk.context().newPage();
+    await setUp(desk, 'pebble beach');
+    await second.goto(`${site.url}/#/live`);
+    await desk.getByRole('button', { name: 'Go online and create the check-in code' }).click();
+    const way = await desk.getByLabel('Your link').inputValue(), poster = await desk.getByLabel('Check-in page address').inputValue();
+    assert.match(way, /\/#k=[a-z0-9]{10}\/[\w-]{27,}$/);
+    assert.match(poster, /\/round\.html#[a-z0-9]{10}\/[\w-]{16}$/);
+    await desk.getByRole('button', { name: 'I have saved it' }).click();
+
+    // Another window of the same browser comes along, and does not make a second course.
+    await second.goto(`${site.url}/#/checkin`);
+    await second.getByText('Counter code').waitFor();
+    assert.equal(await second.getByLabel('Check-in page address').inputValue(), poster);
+
+    // Two friends without a booking. The first one makes the group, the second one joins it.
+    const golfer = async (/** @type {string} */ name) => {
+      const page = await (await person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, permissions: ['geolocation'], geolocation: await onHole('Pebble Beach Golf Course', 0, 0.05) })).newPage();
+      await page.goto(poster);
+      if (name) await page.getByLabel('Your name').fill(name);
+      await page.getByRole('button', { name: 'Check in and share my location' }).click();
+      await page.getByText('Your check-in number is').waitFor();
+      return page;
+    };
+    const waiting = desk.locator('.checkin-waiting li');
+    const first = await golfer('Ana Lopez');
+    await waiting.getByText('New group').waitFor();
+    assert.equal(await waiting.locator('.who-pick').count(), 1, 'there is nothing else to choose');
+    await waiting.getByRole('button', { name: 'Check in' }).click();
+    await first.getByText('Your check-in number is').waitFor({ state: 'detached' });
+    const nameless = await golfer('');
+    await waiting.getByLabel('Golfer name').fill('Ben Ito');
+    assert.equal(await waiting.locator('.who-pick.on').count(), 0, 'nothing says that they play together');
+    await waiting.locator('.who-pick', { hasText: 'Ana Lopez' }).click();
+    await waiting.getByRole('button', { name: 'Check in' }).click();
+    await desk.locator('.checkin-table tr', { hasText: 'Ben Ito' }).waitFor();
+    await nameless.getByText('Check-in complete, Ben Ito.').waitFor();
+    // The names are with the phones only, and nowhere in the tee sheet.
+    const [, id, key] = /#k=([a-z0-9]{10})\/(.+)$/.exec(way) ?? [];
+    const backup = await (await fetch(`${site.url}/c/${id}/api/backup`, { headers: { authorization: `Bearer ${key}` } })).text();
+    assert.match(backup, /group\.add/);
+    assert.doesNotMatch(backup, /Ana|Lopez|Ben|Ito/);
+    // Before they tee off, everybody who has checked in is on the map already.
+    await desk.goto(`${site.url}/#/map`);
+    await desk.locator('.phone-dot.loose').nth(1).waitFor();
+
+    // The link opens the same course on another computer, and the course can be taken off the server.
+    const home = await (await person()).newPage();
+    await home.goto(way);
+    await home.getByText('Pebble Beach Golf Course').first().waitFor();
+    assert.doesNotMatch(home.url(), /k=/);
+    await desk.goto(`${site.url}/#/settings/backup`);
+    await desk.getByRole('button', { name: 'Delete all data' }).click();
+    await desk.locator('dialog').getByRole('button', { name: 'Delete all data' }).click();
+    await desk.getByText('All data on the server deleted').waitFor();
+    assert.equal((await fetch(`${site.url}/c/${id}/api/hello`)).status, 404);
+  } finally { await site.stop(); }
 });

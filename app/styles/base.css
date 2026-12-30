@@ -3,7 +3,10 @@
    needs a visit, blue is waiting for somebody else. Everything else is quiet, and
    what is normal has no box. The colour of a course is for the frame only.
    Text is 12, 13, 14, 15, 16, 18, 21 or 25 px. Weight is 400 for text, 600 for
-   labels and names, 650 for headings and key numbers. */
+   labels and names, 650 for headings and key numbers.
+   A phone has fewer: 12 for the menu, 14 for what is grey, 16 for text, 21 for the
+   title, and one number as large as the screen allows. There one button is filled,
+   it stands above the menu, and whatever can be pressed is 44 px or more. */
 
 @font-face {
   font-family: "Source Sans 3";
@@ -50,6 +53,7 @@
   --float: 0 10px 38px rgb(20 40 34 / .20), 0 1px 3px rgb(20 40 34 / .12);
   --r: 8px;
   --r-s: 6px;
+  --ease: cubic-bezier(.22, 1, .36, 1); /* fast at once, and a soft landing */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
 }
 
@@ -91,7 +95,7 @@
 html { font: 400 15px/1.42 "Source Sans 3", "Segoe UI", system-ui, sans-serif; background: var(--page); color: var(--ink); -webkit-text-size-adjust: 100%; scroll-padding: 64px 0 16px; }
 /* A browser picks an uneven mixture when it gets no Chinese font by name. */
 :lang(zh) body, :lang(zh) :is(button, input, select, textarea) { font-family: "Source Sans 3", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
-body { margin: 0; min-height: 100dvh; font-variant-numeric: tabular-nums; }
+body { margin: 0; -webkit-tap-highlight-color: transparent; min-height: 100dvh; font-variant-numeric: tabular-nums; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 h1, h2, h3 { font-weight: 650; line-height: 1.25; text-wrap: balance; }
@@ -120,8 +124,9 @@ svg { display: block; flex: none; }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   min-height: 34px; padding: 5px 13px; border: 1px solid var(--line-2); border-radius: var(--r-s);
   background: var(--card); color: var(--ink); font: inherit; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none;
-  box-shadow: var(--lift); transition: background-color .1s, border-color .1s;
+  box-shadow: var(--lift); transition: background-color .1s, border-color .1s, scale .25s var(--ease); touch-action: manipulation;
 }
+.btn:active:not(:disabled) { scale: .97; transition-duration: .1s, .1s, .1s; }
 .btn:hover { background: var(--hover); border-color: var(--ink-3); }
 .btn:active { background: var(--line); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
@@ -229,18 +234,27 @@ dialog.side { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(4
   html { font-size: 16px; }
   /* Below the bar with "Stop play", which has to be free when lightning comes. */
   .toasts { inset: calc(62px + env(safe-area-inset-top)) 0 auto 0; justify-items: center; padding: 0; } body:has(.demo) .toasts { top: calc(108px + env(safe-area-inset-top)); }
-  .toast button { min-height: 40px; padding: 4px 14px; white-space: nowrap; }
+  .toast button { min-height: 44px; padding: 4px 14px; white-space: nowrap; }
   .btn { min-height: 46px; }
-  .btn.small { min-height: 38px; }
+  .btn.small { min-height: 44px; }
   .btn.icon { width: 46px; }
-  .btn.icon.small { width: 38px; }
-  .choice button { min-height: 38px; }
+  .btn.icon.small { width: 44px; }
+  .choice button { min-height: 44px; min-width: 44px; }
+  .small, .hint, .chip, .table th { font-size: 14px; }
   input, select { min-height: 46px; }
   input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-height: 22px; }
   .menu button { padding: 12px; }
   .dialog-foot { flex-wrap: wrap; } .dialog-foot > p { flex-basis: 100%; } .dialog-foot > .btn { flex: 1; }
-  dialog.side { max-width: none; }
+  /* A sheet over the screen it belongs to, which stays in sight above it. */
+  dialog:is(.box, .box.narrow, .box.wide, .side) { width: 100%; max-width: none; height: fit-content; max-height: calc(100dvh - 88px - env(safe-area-inset-top)); margin: auto 0 0; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; }
+  dialog:is(.box, .side) { transition: transform .35s var(--ease); } dialog.leaving { transition: transform .2s ease-in; } dialog::backdrop, dialog.side::backdrop { background: rgb(12 26 20 / .42); transition: opacity .2s; } dialog.leaving::backdrop { opacity: 0; }
+  .dialog-head { touch-action: none; padding-top: 18px; } .dialog-head h2 { font-size: 21px; } h3 { font-size: 16px; } .dialog-head::before { content: ""; position: absolute; left: 50%; top: 7px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line-2); } .beside .dialog-head::before { content: none; }
 }
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  dialog:is(.box, .side)[open] { animation: rise .38s var(--ease); } dialog[open]::backdrop { animation: fade .25s; }
+}
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Rows of controls above a table or a chart. */

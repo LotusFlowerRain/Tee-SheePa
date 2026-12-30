@@ -80,14 +80,14 @@ export async function readLogo(file) {
   try {
     const picture = new Image();
     picture.src = address;
-    await picture.decode().catch(() => { throw new Error(t('This file is not a picture the browser can read. Use a PNG, JPEG, WebP or SVG file.')); });
+    await picture.decode().catch(() => { throw new Error(t('This image format is not supported. Use PNG, JPEG, WebP or SVG.')); });
     // A drawing without a size of its own can be any size.
     const w = picture.naturalWidth || SIZE, h = picture.naturalHeight || SIZE, scale = file.type === 'image/svg+xml' ? (2 * SIZE) / Math.max(w, h) : Math.min(1, (2 * SIZE) / Math.max(w, h));
     const pen = canvas(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
     pen.imageSmoothingQuality = 'high';
     pen.drawImage(picture, 0, 0, pen.canvas.width, pen.canvas.height);
     const tile = makeTile(pen.canvas, pen.canvas.width, pen.canvas.height);
-    if (!tile) throw new Error(t('This picture is empty or very small. Use one of at least 48 pixels.'));
+    if (!tile) throw new Error(t('This image is too small. Use at least 48 by 48 pixels.'));
     return tile;
   } finally { URL.revokeObjectURL(address); }
 }

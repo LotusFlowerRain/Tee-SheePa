@@ -1,0 +1,13 @@
+// The shared server for many courses, see server/host.js and docs/hosting-notes.md.
+// Run by whoever offers it: npx wrangler deploy --config wrangler.host.jsonc
+{
+  "name": "tee-sheepa-courses",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": ".", "run_worker_first": ["/api/*", "/c/*"] },
+  // Never rename these classes: the data of every course belongs to the first one.
+  "durable_objects": { "bindings": [{ "name": "COURSE", "class_name": "CourseServer" }, { "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CourseServer", "Desk"] }],
+  "observability": { "enabled": false }
+}

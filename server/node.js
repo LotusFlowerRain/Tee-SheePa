@@ -23,7 +23,7 @@ const APP = fileURLToPath(new URL('..', import.meta.url));
 const FILES = /^\/(index\.html|round\.html|sw\.js|manifest\.webmanifest|(app|core|assets|demo|courses)(\/[\w-][\w.-]*)+)$/;
 const TYPES = /** @type {Record<string, string>} */ ({
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json', '.csv': 'text/csv; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
 });
 const HEADERS = {
@@ -129,7 +129,7 @@ async function respond(req, res, env) {
   let request;
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (!/^\/(api|track)\//.test(url.pathname)) return await sendFile(req, res, url.pathname);
+    if (!/^\/api\//.test(url.pathname)) return await sendFile(req, res, url.pathname);
     const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
     request = new Request(url, {
       method: req.method, headers: /** @type {Record<string, string>} */ (req.headers),
@@ -186,6 +186,7 @@ async function copy(db, folder, today, now, since) {
     try {
       tidy(old.data, now);
       for (const day of old.data.namedDays(since)) old.data.eraseNames(day);
+      old.data.forgetPhones(); // their round is over long before anybody needs the copy
     } finally { old.db.close(); }
   }
 }

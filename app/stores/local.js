@@ -134,7 +134,7 @@ export class LocalStore extends Store {
   }
   /** Replace the course and all days. Nothing is lost when this fails. @param {{course: Course, days: Record<string, DayEvent[]>, savedAt: number|null}} backup what readBackup() returned */
   async restore({ course, days, savedAt }) {
-    try { await this.#db.replaceAll(course, days); } catch { throw new Error(t('The backup could not be saved in this browser, perhaps because the disk is full. Nothing was changed.')); }
+    try { await this.#db.replaceAll(course, days); } catch { throw new Error(t('The backup could not be saved. The disk may be full. No changes were made.')); }
     this.#unsaved = [];
     this.#unsavedCourse = null;
     this.course = course;
@@ -301,5 +301,5 @@ export class LocalStore extends Store {
 
 /** @param {unknown} e */
 const reason = e => (/** @type {Error|null} */ (e)?.name === 'QuotaExceededError'
-  ? t('The disk of this computer is full, so new entries are only on this screen. Make a backup, then free some space.')
-  : t('New entries could not be saved in this browser. Make a backup before you close this window.'));
+  ? t('The disk is full. New entries are not being saved. Back up now, then free up space.')
+  : t('New entries could not be saved in this browser. Back up before closing this window.'));

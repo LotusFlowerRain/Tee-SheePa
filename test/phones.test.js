@@ -1,4 +1,4 @@
-// Golfers who share the position of their own phone for one round.
+// Golfers who check in with their own phone for one round.
 // @ts-check
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -6,21 +6,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { toGreen } from '../core/geo.js';
+import { foldDay } from '../core/day.js';
 import { MINUTE } from '../core/time.js';
 import { Data } from '../server/data.js';
 import { Database } from '../server/node.js';
 import { DAY, at } from './helpers.js';
 import { PLAN, booking, claimed, event, mapped, spot } from './server-helpers.js';
 
-/** A course that lets golfers connect. @param {any[]} [groups] @param {string} [file] */
+/** A course that lets golfers check in. @param {any[]} [groups] @param {string} [file] */
 async function sharing(groups = [booking('g1', '10:00')], file) {
   const it = await claimed({ course: mapped, file });
   await it.post(groups);
   const { code } = (await it.send('POST', '/api/phones', { key: it.key })).body;
   return Object.assign(it, {
     code,
-    /** Connect a phone. @param {string} [group] */
-    join: async (group = 'g1') => (await it.send('POST', '/api/round', { body: { code, group } })).body,
+    /** With the code of a group, which the pro shop can show. @param {string} [group] */
+    join: async (group = 'g1') => (await it.send('POST', '/api/round', { body: { code, group, join: true } })).body,
+    /** With the code on the counter. @param {string} [name] */
+    scan: async name => (await it.send('POST', '/api/round', { body: { code, name, join: true } })).body,
+    /** What the pro shop does with the card on its screen. @param {number} number @param {string} group @param {string} [name] @param {string} [as] */
+    place: async (number, group, name = '', as = it.key) => it.send('PUT', `/api/phones/${it.data.phones().find(p => p.number === number)?.id ?? 'none'}`, { key: as, body: { group, name } }),
     /** @param {string} key @param {string} time @param {[number, number]} point @param {object} [more] */
     here: async (key, time, [lon, lat], more = {}) => {
       it.now = Math.max(it.now, at(time));
@@ -40,16 +45,138 @@ async function walk(it, key, from, to, start, each = 14) {
   return last;
 }
 
-test('a golfer connects with the code, and learns nothing but the own round', async () => {
-  const it = await sharing([booking('g1', '10:00', { name: 'Adams' }), booking('g2', '10:10', { name: 'Boyd', size: 2 }), booking('g3', '15:00'), { ...event('group.finish', '10:00', { group: 'g4' }) }]);
-  const list = await it.send('POST', '/api/round', { body: { code: it.code } });
-  assert.deepEqual(list.body.times, [{ id: 'g1', tee: at('10:00'), size: 4, hole: '1', holes: 18 }, { id: 'g2', tee: at('10:10'), size: 2, hole: '1', holes: 18 }], 'five hours ahead is too early');
-  const round = await it.join('g2');
+test('a golfer scans the code on the counter, and learns nothing about who plays today', async () => {
+  const it = await sharing([booking('g1', '10:00', { name: 'Adams' }), booking('g2', '10:10', { name: 'Boyd', size: 2 })]);
+  const club = await it.send('POST', '/api/round', { body: { code: it.code } });
+  assert.deepEqual(club.body, { course: 'Test Links', color: null, logo: null, tz: it.data.course().course?.tz, time: null });
+  assert.deepEqual(it.data.phones(), [], 'looking is not checking in');
+  const round = await it.scan('  Ana Boyd ');
   assert.match(round.key, /^[\w-]{27,}$/);
-  assert.equal(round.holes.length, 18);
+  assert.deepEqual([round.number, round.name, round.id, round.holes.length], [1, 'Ana Boyd', '', 18]);
   assert.deepEqual(Object.keys(round.holes[0]).sort(), ['green', 'label', 'length', 'line', 'par']);
-  assert.doesNotMatch(list.text + JSON.stringify(round), /Adams|Boyd|Party/);
+  assert.doesNotMatch(club.text + JSON.stringify({ ...round, name: '' }), /Adams|Boyd|Party/);
   assert.equal(JSON.stringify((await it.send('GET', '/api/round', { key: round.key })).body), JSON.stringify((({ key, ...rest }) => rest)(round)), 'the same after the page was opened again');
+  assert.equal((await it.scan()).number, 2, 'the same code works for everybody, each phone has a number of its own');
+});
+
+test('the pro shop types a name, and the phone belongs to that golfer and that group', async () => {
+  const it = await sharing([booking('g1', '10:00'), booking('g2', '10:10')]), shop = await it.link('shop', 'Jo'), marshal = await it.link('marshal', 'Sam');
+  const { key, number, mark } = await it.scan();
+  // On the map at once, also before anybody has typed a name. No group moves because of it.
+  assert.equal((await it.here(key, '10:02', spot(0, 0.1))).body.mark, mark);
+  const before = await it.sync(`day=${DAY}`, shop);
+  assert.deepEqual([before.phones[0].number, before.phones[0].name, before.phones[0].group, before.phones[0].point !== null, before.live], [number, '', null, true, {}]);
+  assert.equal((await it.place(number, 'g2', 'Ana Boyd', marshal)).status, 403);
+  assert.equal((await it.place(number, 'g9', 'Ana Boyd', shop)).status, 409);
+  assert.equal((await it.place(77, 'g2', 'Ana Boyd', shop)).status, 404);
+  assert.equal((await it.place(number, 'g2', ' Ana Boyd ', shop)).status, 200);
+  // The phone hears of it with its next position, or when it asks.
+  const told = (await it.here(key, '10:12', spot(0, 0.3))).body;
+  assert.notEqual(told.mark, mark);
+  const round = (await it.send('GET', '/api/round', { key })).body;
+  assert.deepEqual([round.id, round.name, round.tee], ['g2', 'Ana Boyd', at('10:10')]);
+  assert.equal((await it.sync()).live.g2.i, 0);
+  // A mistake is corrected in the same way, and the wrong group forgets the phone.
+  assert.equal((await it.place(number, 'g1', 'Ana Adams', shop)).status, 200);
+  await it.here(key, '10:20', spot(1, 0.3));
+  const { live, phones } = await it.sync();
+  assert.deepEqual([Object.keys(live), phones[0].name, phones[0].group], [['g1'], 'Ana Adams', 'g1']);
+});
+
+test('a name goes with the round, and is in no copy of a restart that came too late', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tee-sheepa-')), it = await sharing([booking('g1', '10:00')], join(folder, 'test.db'));
+  try {
+    const { key, number } = await it.scan('Zebedee');
+    await it.place(number, 'g1', 'Zebedee');
+    it.restart();
+    assert.deepEqual((await it.sync()).phones.map((/** @type {any} */ p) => [p.number, p.name, p.group]), [[number, 'Zebedee', 'g1']], 'still checked in');
+    await it.post([event('group.finish', '10:30', { group: 'g1' })]);
+    assert.doesNotMatch(it.stored(), /Zebedee/);
+    assert.equal((await it.send('GET', '/api/round', { key })).status, 410);
+  } finally {
+    it.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('the desk hears at once that somebody has checked in', async () => {
+  const it = await sharing(), marshal = await it.link('marshal', 'Sam');
+  assert.equal((await it.send('GET', '/api/bell', { key: marshal })).status, 403);
+  const { rung } = (await it.send('GET', '/api/bell?since=', { key: it.key })).body;
+  let answered = false;
+  const waiting = it.send('GET', `/api/bell?since=${rung}`, { key: it.key }).then(a => { answered = true; return a; });
+  await new Promise(done => { setTimeout(done, 30); });
+  assert.equal(answered, false, 'the question stays open');
+  await it.scan();
+  assert.equal((await waiting).body.rung, rung + 1);
+});
+
+test('somebody who plays with the code at home cannot keep golfers out', async () => {
+  const it = await sharing();
+  it.address = '9.9.9.9';
+  for (let k = 0; k < 70; k++) assert.ok((await it.scan()).key);
+  assert.equal(it.data.phones().length, 60, 'the oldest ones from there make room');
+  it.address = '10.0.0.1';
+  const golfer = await it.scan('Ana');
+  it.address = '9.9.9.9';
+  for (let k = 0; k < 70; k++) await it.scan();
+  assert.equal((await it.here(golfer.key, '10:05', spot(0, 0.1))).status, 200, 'a golfer from another address stays');
+  await it.send('DELETE', '/api/phones/waiting', { key: it.key });
+  assert.deepEqual(it.data.phones(), [], 'one press removes all of them');
+  await it.scan();
+  it.now += 4 * 60 * MINUTE;
+  await it.sync();
+  assert.deepEqual(it.data.phones(), [], 'a phone that never said anything is forgotten');
+});
+
+test('a golfer without a name is not lost in a restart or a storm, and the round ends for them too', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tee-sheepa-')), it = await sharing([booking('g1', '10:00')], join(folder, 'test.db'));
+  try {
+    const { key } = await it.scan();
+    await it.here(key, '11:30', spot(5, 0.2));
+    await it.here(key, '13:20', spot(8, 0.2));
+    it.restart();
+    assert.equal((await it.here(key, '13:21', spot(8, 0.3))).status, 200);
+    it.now = at('13:25');
+    await it.post([event('hold.start', '13:25', { reason: 'Lightning' })]);
+    it.now = at('16:50');
+    await it.post([event('hold.end', '16:50')]);
+    assert.equal((await it.here(key, '16:55', spot(8, 0.4))).status, 200);
+    let min = 0;
+    for (; min < 400; min++) if ((await it.here(key, new Date(at('18:50') + min * MINUTE).toISOString().slice(11, 16), PLAN.lonLat([17 * 60 + 150, 150]))).status === 410) break;
+    assert.ok(min < 120, `in the clubhouse it ended after ${min} minutes`);
+  } finally {
+    it.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('a phone that was put into the wrong group leaves nothing behind there', async () => {
+  const it = await sharing([booking('g1', '10:00'), booking('g2', '10:10')]), { key, number } = await it.scan();
+  await it.place(number, 'g1');
+  await walk(it, key, 0, 3, '10:00');
+  const seenBy = async () => { const day = foldDay((await it.sync()).events); return [day.groups.g1.seen.length, day.groups.g2.seen.length]; };
+  assert.deepEqual(await seenBy(), [3, 0]);
+  await it.place(number, 'g2');
+  assert.deepEqual(await seenBy(), [0, 0]);
+  await walk(it, key, 4, 5, '10:56');
+  assert.ok((await seenBy())[1] > 0);
+  // The staff may check in somebody hours ahead.
+  const soon = await sharing([booking('g1', '15:00')]);
+  assert.equal((await soon.place((await soon.scan()).number, 'g1')).status, 200);
+  // An old group that nobody has marked as finished takes nobody any more.
+  const late = await sharing([booking('g1', '7:00')]), phone = await late.scan();
+  late.now = at('17:00');
+  assert.equal((await late.place((await late.scan()).number, 'g1')).status, 409);
+  assert.ok(phone.key);
+});
+
+test('the desk is told when a golfer has not allowed the location', async () => {
+  const it = await sharing(), { key } = await it.scan('Ana'), { rung } = it.data;
+  await it.send('POST', '/api/round/here', { key, body: { points: [], denied: true } });
+  assert.deepEqual([(await it.sync()).phones[0].denied, it.data.rung], [true, rung + 1]);
+  await it.here(key, '10:02', spot(0, 0.2));
+  assert.equal('denied' in (await it.sync()).phones[0], false);
 });
 
 test('the pro shop sees every phone, and the board follows the group', async () => {
@@ -60,7 +187,7 @@ test('the pro shop sees every phone, and the board follows the group', async () 
   const { live, phones, events } = await it.sync();
   assert.equal(phones.length, 2);
   assert.ok(phones.every((/** @type {any} */ p) => p.group === 'g1' && p.point.length === 2));
-  assert.deepEqual([live.g1.i, live.g1.phone], [2, true]);
+  assert.deepEqual([live.g1.i, live.g1.point.length], [2, 2]);
   assert.deepEqual(events.filter((/** @type {any} */ e) => e.type === 'seen').map((/** @type {any} */ e) => [e.i, e.src]), [[1, 'phone'], [2, 'phone']]);
   const tv = await it.sync(`day=${DAY}`, await it.link('display', 'Bar'));
   assert.deepEqual([tv.phones, tv.live.g1.i, tv.live.g1.point], [[], 2, undefined], 'the television only gets the hole');
@@ -151,7 +278,7 @@ test('a wrong code, a group that is not there and too many phones are refused', 
   const it = await sharing([booking('g1', '10:00'), booking('g2', '16:00')]);
   assert.equal((await it.send('POST', '/api/round', { body: { code: 'nope', group: 'g1' } })).status, 404);
   assert.equal((await it.send('POST', '/api/round', { body: {} })).status, 404);
-  for (const group of ['g2', 'g9', 7]) assert.equal((await it.send('POST', '/api/round', { body: { code: it.code, group } })).status, 409, String(group));
+  for (const group of ['g2', 'g9', 7]) assert.equal((await it.send('POST', '/api/round', { body: { code: it.code, group, join: true } })).status, 409, String(group));
   const old = it.code, { code } = (await it.send('POST', '/api/phones', { key: it.key })).body;
   assert.notEqual(code, old);
   assert.equal((await it.send('POST', '/api/round', { body: { code: old } })).status, 404);
@@ -176,22 +303,6 @@ test('a phone that is only looked at now and then still gives the right holes', 
   for (const e of seen) assert.ok(Math.abs(e.at - (at('10:00') + (e.i + e.part) * 14 * MINUTE)) < 3 * MINUTE, `hole ${e.i + 1}, part ${e.part}`);
 });
 
-test('a tracker of the course goes first, and what one of them wrote the other does not write again', async () => {
-  const it = await sharing();
-  const { path } = (await it.send('GET', '/api/track-address', { key: it.key })).body;
-  await it.post([event('tracker.give', '10:00', { group: 'g1', tracker: 'CART07' })]);
-  const { key } = await it.join();
-  for (let m = 0; m < 45; m++) {
-    it.now = at('10:00') + m * MINUTE;
-    const p = spot(Math.floor(m / 14), Math.min(0.97, (m % 14) / 13));
-    await it.send('GET', `${path}?id=CART07&timestamp=${it.now / 1000}&lat=${p[1]}&lon=${p[0]}&accuracy=6`);
-    await it.here(key, new Date(it.now).toISOString().slice(11, 16), p);
-  }
-  const seen = (await it.sync()).events.filter((/** @type {any} */ e) => e.type === 'seen');
-  assert.deepEqual(seen.map((/** @type {any} */ e) => [e.i, e.src]), [[1, 'tracker'], [2, 'tracker'], [3, 'tracker']]);
-  assert.equal((await it.sync()).phones.length, 1);
-});
-
 test('the distances to a green', () => {
   const green = [[-10, 90], [10, 90], [10, 120], [-10, 120]].map(p => PLAN.lonLat(/** @type {[number, number]} */ (p)));
   const { front, middle, back } = toGreen(PLAN.lonLat([0, 0]), green);
@@ -201,7 +312,7 @@ test('the distances to a green', () => {
 test('silent phones that take every place of a group give way, active ones do not', async () => {
   const it = await sharing(), golfer = await it.join();
   for (let k = 0; k < 7; k++) assert.ok((await it.join()).key);
-  assert.match((await it.join()).error, /connected already/);
+  assert.match((await it.join()).error, /already connected/);
   assert.equal((await it.sync()).phones.length, 8, 'the pro shop sees them, also without a position');
   await it.here(golfer.key, '10:03', spot(0, 0.3));
   for (let k = 0; k < 7; k++) assert.ok((await it.join()).key, `phone ${k}`);
@@ -264,20 +375,6 @@ test('phones hear that their round is over, also on the Wi-Fi of the club', asyn
   assert.equal((await it.here(key, '10:31', spot(0, 0.5))).status, 410);
 });
 
-test('a tracker that was left in the barn does not silence the phones', async () => {
-  const it = await sharing(), { path } = (await it.send('GET', '/api/track-address', { key: it.key })).body;
-  await it.post([event('tracker.give', '10:00', { group: 'g1', tracker: 'CART07' })]);
-  const { key } = await it.join(), [lon, lat] = PLAN.lonLat([-900, -900]);
-  for (let m = 0; m < 45; m++) {
-    it.now = at('10:00') + m * MINUTE;
-    await it.send('GET', `${path}?id=CART07&timestamp=${it.now / 1000}&lat=${lat}&lon=${lon}&accuracy=6`);
-    await it.here(key, new Date(it.now).toISOString().slice(11, 16), spot(Math.floor(m / 14), Math.min(0.97, (m % 14) / 13)));
-  }
-  const { events, live } = await it.sync();
-  assert.deepEqual(events.filter((/** @type {any} */ e) => e.type === 'seen').map((/** @type {any} */ e) => [e.i, e.src]), [[1, 'phone'], [2, 'phone'], [3, 'phone']]);
-  assert.equal(live.g1.phone, true);
-});
-
 test('golfers who connect early and wait on the first tee have not teed off', async () => {
   const it = await sharing([booking('g1', '8:10')]);
   it.now = at('7:50');
@@ -338,17 +435,17 @@ test('a stranger with the code cannot take a group away from the golfers, a seco
   assert.equal((await pair.sync()).live.g1.i, 6);
 });
 
-test('lightning: everybody waits in the clubhouse and goes on where they stopped, with a phone and with a tracker', async () => {
+test('lightning: everybody waits in the clubhouse and goes on where they stopped', async () => {
   const time = (/** @type {number} */ min) => new Date(at('10:00') + min * MINUTE).toISOString().slice(11, 16);
-  for (const kind of ['phone', 'tracker']) for (const stopped of [11, 16]) {
-    const it = await sharing(), { path } = (await it.send('GET', '/api/track-address', { key: it.key })).body;
-    const phone = kind === 'phone' ? await it.join() : null;
-    if (!phone) await it.post([event('tracker.give', '10:00', { group: 'g1', tracker: 'CART07' })]);
+  for (const stopped of [11, 16]) {
+    const it = await sharing(), phone = await it.join();
     /** @type {any} */
     let answer = null;
     const say = async (/** @type {number} */ min, /** @type {[number, number]} */ [lon, lat]) => {
       it.now = at('10:00') + min * MINUTE;
-      if (phone) { const r = await it.here(phone.key, time(min), [lon, lat]); assert.equal(r.status, 200, `${kind}, hole ${stopped + 1}, minute ${min}: ${r.text}`); answer = r.body; } else await it.send('GET', `${path}?id=CART07&timestamp=${it.now / 1000}&lat=${lat}&lon=${lon}&accuracy=6`);
+      const r = await it.here(phone.key, time(min), [lon, lat]);
+      assert.equal(r.status, 200, `hole ${stopped + 1}, minute ${min}: ${r.text}`);
+      answer = r.body;
     };
     const live = async () => (await it.sync()).live.g1;
     const STOP = stopped * 14 + 6, there = spot(stopped, 0.4), club = PLAN.lonLat([17 * 60 + 60, 60]);
@@ -361,38 +458,36 @@ test('lightning: everybody waits in the clubhouse and goes on where they stopped
       await say(STOP + m, between(Math.min(1, m / 5)));
       if (m % 10 === 5) assert.equal((await live()).i, stopped, `minute ${m} of the stop`);
     }
-    if (phone) assert.deepEqual([answer.stop, answer.stopped, answer.until - phone.until], ['Lightning', 64 * MINUTE, 64 * MINUTE]);
+    assert.deepEqual([answer.stop, answer.stopped, answer.until - phone.until], ['Lightning', 64 * MINUTE, 64 * MINUTE]);
     it.now = at('10:00') + (STOP + 65) * MINUTE;
     await it.post([event('hold.end', time(STOP + 65))]);
     for (let m = 0; m < 8; m++) await say(STOP + 65 + m, between(1 - m / 8));
     assert.equal((await live()).i, stopped);
     for (let m = 0; m < 9; m++) await say(STOP + 73 + m, spot(stopped, Math.min(0.97, 0.4 + m / 14)));
     if (stopped < 16) for (let m = 0; m < 25; m++) await say(STOP + 82 + m, spot(stopped + 1 + Math.floor(m / 14), Math.min(0.97, (m % 14) / 13)));
-    if (phone) assert.equal(answer.stop, null);
+    assert.equal(answer.stop, null);
     const { events } = await it.sync();
     assert.ok(!events.some((/** @type {any} */ e) => e.type === 'group.finish'), 'nobody has finished');
     const seen = events.filter((/** @type {any} */ e) => e.type === 'seen');
-    assert.deepEqual(seen.map((/** @type {any} */ e) => e.i), Array.from({ length: stopped < 16 ? stopped + 2 : stopped }, (_, k) => k + 1), `${kind}: every hole once, none from the way to the clubhouse`);
+    assert.deepEqual(seen.map((/** @type {any} */ e) => e.i), Array.from({ length: stopped < 16 ? stopped + 2 : stopped }, (_, k) => k + 1), `every hole once, none from the way to the clubhouse`);
   }
 });
 
 test('a false alarm holds nobody up: who plays on is followed again as soon as play goes on', async () => {
-  for (const kind of ['phone', 'tracker']) for (const undone of [false, true]) {
-    const it = await sharing(), { path } = (await it.send('GET', '/api/track-address', { key: it.key })).body;
-    const phone = kind === 'phone' ? await it.join() : null;
-    if (!phone) await it.post([event('tracker.give', '10:00', { group: 'g1', tracker: 'CART07' })]);
+  for (const undone of [false, true]) {
+    const it = await sharing(), phone = await it.join();
     let stopped = 0;
     /** Fourteen minutes a hole, whatever the pro shop does. @param {number} from @param {number} to */
     const play = async (from, to) => {
       for (let min = from; min < to; min++) {
         const played = min - stopped, [lon, lat] = spot(Math.floor(played / 14), Math.min(0.97, (played % 14) / 13));
         it.now = at('10:00') + min * MINUTE;
-        if (phone) await it.send('POST', '/api/round/here', { key: phone.key, body: { points: [{ ago: 0, lon, lat, accuracy: 6 }] } }); else await it.send('GET', `${path}?id=CART07&timestamp=${it.now / 1000}&lat=${lat}&lon=${lon}&accuracy=6`);
+        await it.send('POST', '/api/round/here', { key: phone.key, body: { points: [{ ago: 0, lon, lat, accuracy: 6 }] } });
       }
     };
     const place = async () => { const { i, part } = (await it.sync()).live.g1; return i + part; };
     const press = (/** @type {string} */ type, /** @type {string} */ time, more = {}) => { it.now = at(time); const e = event(type, time, more); return it.post([e]).then(() => e.id); };
-    const name = `${kind}, ${undone ? 'taken back' : 'ended'}`;
+    const name = undone ? 'taken back' : 'ended';
     await play(0, 32);
     const alarm = await press('hold.start', '10:32', { reason: 'Lightning' });
     await play(32, 35);
@@ -458,12 +553,10 @@ test('when the disk is full, what the server remembers and what is written stay 
     run: (sql, ...values) => { if (full?.test(sql)) throw new Error('disk full'); db.prepare(sql).run(...values); },
     transaction: fn => { db.exec('BEGIN'); try { const x = fn(); db.exec('COMMIT'); return x; } catch (e) { db.exec('ROLLBACK'); throw e; } },
   });
-  const phone = { hash: 'h', id: 'p1', group: 'g1', joined: 1, start: 2, until: 3, at: 4, point: /** @type {[number, number]} */ ([1, 2]), still: null, known: false };
-  const tracker = { id: 'T', label: 'Cart 7', heardAt: 1, battery: null, charging: null, group: null, fix: null, job: null };
+  const phone = { hash: 'h', id: 'p1', number: 7, name: 'Ana', group: 'g1', joined: 1, start: 2, until: 3, at: 4, point: /** @type {[number, number]} */ ([1, 2]), still: null, known: false };
   data.savePhone(phone);
-  data.saveTracker(tracker);
-  full = /phone|tracker/;
-  for (const change of [() => data.savePhone({ ...phone, until: 9 }), () => data.deletePhone('h'), () => data.saveTracker({ ...tracker, label: 'Other' }), () => data.deleteTracker('T'), () => data.transaction(() => data.deleteParty('g1'))]) assert.throws(change, /disk full/);
-  assert.deepEqual([data.phones(), data.trackers()], [[phone], [tracker]]);
-  assert.deepEqual([db.prepare('SELECT until FROM phone').all().length, db.prepare('SELECT label FROM tracker').get()?.label], [1, 'Cart 7']);
+  full = /golfer/;
+  for (const change of [() => data.savePhone({ ...phone, until: 9 }), () => data.deletePhone('h'), () => data.transaction(() => data.deleteParty('g1'))]) assert.throws(change, /disk full/);
+  assert.deepEqual(data.phones(), [phone]);
+  assert.equal(db.prepare('SELECT until FROM golfer').all().length, 1);
 });

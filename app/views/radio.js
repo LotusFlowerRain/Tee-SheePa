@@ -36,7 +36,7 @@ export function RadioBox({ board, course, act }) {
     <form class="radio" onSubmit=${(/** @type {Event} */ e) => { e.preventDefault(); save(); }}>
       <${Icon} name="radio" size=${17} />
       <input ref=${box} value=${text} onInput=${(/** @type {any} */ e) => setText(e.target.value)} onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') { setText(''); box.current?.blur(); } }}
-        placeholder=${t('Radio call: 14 on 7')} aria-label=${t('Radio call, for example "14 on 7 green"')} autocomplete="off" enterkeyhint="done" />
+        placeholder=${t('Radio entry: 14 on 7')} aria-label=${t('Radio entry, for example "14 on 7 green"')} autocomplete="off" enterkeyhint="done" />
       ${call ? html`<div class=${cx('answer', 'problem' in call && 'unclear')} role="status">${'problem' in call
         ? html`<p>${said(call.problem)}</p>${call.groups.length > 0 && html`<ul>${call.groups.slice(0, 5).map(v => html`<li><button type="button" class="link" onClick=${() => { setText(`${v.group.carts ? v.group.carts.split(/[^\d]+/)[0] : nameOf(v)} `); box.current?.focus(); }}>${nameOf(v)}<small class="muted"> ${cartText(v)}</small></button></li>`)}</ul>`}`
         : html`<p class="row heard"><${Icon} name="check" size=${16} /><span><b>${nameOf(call.group)}</b> ${call.what === 'start' ? t('teed off') : call.what === 'finish' ? t('finished') : call.what === 'leave' ? t('left the course') : t('is on hole {hole}{spot}', { hole: hole(call.group, call.i ?? 0), spot: spot(call.part) })}</span></p><p class="muted small">${t('Press Enter to save.')}</p>`}</div>` : null}

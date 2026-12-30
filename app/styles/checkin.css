@@ -1,0 +1,40 @@
+/* Golfers check in with their phone: the card at the desk, the list, and the code
+   for the counter. Large enough to use while somebody stands on the other side. */
+.phone-number { display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 8px; border-radius: var(--r); background: var(--main); color: var(--on-main); font-size: 25px; font-weight: 650; line-height: 1; }
+
+.desk-card { position: fixed; z-index: 50; top: calc(64px + env(safe-area-inset-top)); right: 16px; width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 80px); overflow: auto; background: var(--card); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: var(--float); padding: 16px; display: grid; gap: 14px; }
+.desk-pill { position: fixed; z-index: 50; top: calc(64px + env(safe-area-inset-top)); right: 16px; box-shadow: var(--float); } .btn.main.desk-pill { background: var(--card); color: var(--main); } .desk-others { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .desk-others .btn { max-width: 170px; overflow: hidden; }
+.desk-card > header { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; } .desk-card > header p { color: var(--ink-2); font-size: 14px; }
+.phone-number { justify-self: start; } .dialog-news { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 42px; padding: 8px 20px; border: 0; background: var(--main); color: var(--on-main); font: inherit; font-weight: 600; text-align: start; cursor: pointer; } .dialog-news:hover { background: var(--main-2); }
+@media (prefers-reduced-motion: no-preference) { .desk-card { animation: slide-in .18s ease-out; } }
+
+.who-form { display: grid; gap: 12px; }
+.who-groups { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; } .who-groups legend { padding: 0; margin-bottom: 4px; }
+.who-pick { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 9px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-s); cursor: pointer; }
+.who-pick:hover { background: var(--hover); } .who-pick.on { border-color: var(--main); background: var(--main-soft); } .who-pick:focus-within { outline: 2px solid var(--info); outline-offset: 0; } .who-pick input:focus-visible { outline: none; }
+.who-pick b { font-weight: 600; min-width: 42px; } .who-pick span { padding-block: 6px; line-height: 1.3; } .who-pick i { font-style: normal; color: var(--main); font-weight: 600; } .who-pick small { color: var(--ink-2); font-size: 13px; }
+.who-new { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 8px 0 2px; }
+
+.checkin { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s4); align-items: start; }
+.checkin-main, .checkin-code { display: grid; gap: var(--s4); min-width: 0; }
+.checkin-offer { max-width: 720px; }
+.checkin-steps { display: grid; gap: 10px; counter-reset: step; } .checkin-steps li { display: grid; grid-template-columns: 26px 1fr; column-gap: 12px; } .checkin-steps li::before { counter-increment: step; content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--main-soft); color: var(--main); font-weight: 650; }
+.checkin-waiting { display: grid; gap: 18px; } .checkin-waiting > li { display: grid; justify-content: start; grid-template-columns: auto minmax(0, 420px); gap: 14px; align-items: start; } .checkin-waiting > li + li { border-top: 1px solid var(--line); padding-top: 18px; } .checkin-waiting > li > div { display: grid; gap: 8px; }
+.checkin-table small.bad { color: var(--bad-ink); font-weight: 600; } .checkin-table .who-form { max-width: 420px; padding: 6px 0; }
+
+/* The code for the counter, on the screen and on paper. */
+.poster { border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: #fff; color: #18211d; text-align: center; padding-bottom: 18px; } .poster .course-look { border-radius: 0; } .poster .course { justify-content: center; }
+.poster h3 { font-size: 21px; line-height: 1.2; margin: 16px 18px 10px; } .poster .settings-qr { width: 190px; height: 190px; margin: 0 auto; } .poster ol { list-style: decimal; display: inline-grid; gap: 2px; margin: 10px 18px 10px 38px; padding: 0; text-align: start; font-weight: 600; } .poster > p { font-size: 13px; line-height: 1.35; margin: 0 18px; color: #51605a; }
+
+@media (max-width: 1080px) { .checkin { grid-template-columns: 1fr; } .checkin-code { max-width: 420px; } }
+@media (max-width: 760px) {
+  /* Above the menu, so that the button that stops play stays free. */
+  .desk-pill { top: auto; bottom: calc(var(--tabs) + 10px); right: var(--in-r); } .desk-card { inset: auto 0 var(--tabs) 0; width: auto; max-height: calc(100dvh - var(--top) - var(--tabs) - 12px); border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding-inline: var(--in-l) var(--in-r); } .desk-card .who-form > .row .btn { flex: 1; } .who-pick { min-height: 46px; }
+  .checkin-waiting > li { grid-template-columns: 1fr; } .checkin-table td .link { min-height: 44px; } .checkin-table th:nth-child(3), .checkin-table td:nth-child(3) { display: none; }
+}
+@media print {
+  .desk-card, .desk-pill { display: none; }
+  body:has(.poster) :is(.bar, .demo, .toasts, .rail, .demo-note, .checkin-main, .checkin-code > :not(:has(.poster)), .checkin-code .panel-head, .checkin-code .panel-body > :not(.poster)) { display: none; }
+  body:has(.poster) :is(.frame, .page, .checkin, .checkin-code, .panel-body) { display: block; padding: 0; max-width: none; } body:has(.poster) .panel { border: 0; }
+  .poster { width: 150mm; margin: 0 auto; border: 0; font-size: 15pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .poster .course { padding: 8mm; } .poster .course img { width: 22mm; height: 22mm; } .poster .course strong { font-size: 24pt; } .poster h3 { font-size: 34pt; margin: 12mm 0 6mm; } .poster .settings-qr { width: 88mm; height: 88mm; } .poster ol { font-size: 18pt; gap: 2mm; margin: 8mm 0 8mm 10mm; } .poster > p { font-size: 12.5pt; }
+}

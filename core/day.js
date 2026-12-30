@@ -74,8 +74,8 @@ function apply(day, e) {
   if (e.type === 'group.add') {
     day.groups[e.group] = {
       id: e.group, tee: e.tee, name: e.name, size: e.size, mode: e.mode, route: e.route,
-      from: e.from ?? 0, carts: e.carts ?? '', note: e.note ?? '', status: 'booked', startedAt: null, finishedAt: null,
-      seen: [], calls: [], tracker: null,
+      from: e.from ?? 0, carts: e.carts ?? '', note: e.note ?? '', players: e.players ?? '', status: 'booked', startedAt: null, finishedAt: null,
+      seen: [], calls: [],
     };
     return;
   }
@@ -86,10 +86,6 @@ function apply(day, e) {
   if (e.type === 'hold.end') {
     const open = day.holds.find(h => h.to === null);
     if (open) open.to = Math.max(e.at, open.from);
-    return;
-  }
-  if (e.type === 'tracker.take') {
-    for (const g of Object.values(day.groups)) if (g.tracker === e.tracker) g.tracker = null;
     return;
   }
   if (e.type === 'paths') {
@@ -116,16 +112,12 @@ function apply(day, e) {
     case 'call.sent': g.calls.push({ at: e.at, kind: 'sent', by: e.by }); break;
     case 'call.visit': g.calls.push({ at: e.at, kind: 'visit', outcome: e.outcome, by: e.by }); break;
     case 'call.snooze': g.calls.push({ at: e.at, kind: 'snooze', until: e.until, by: e.by }); break;
-    case 'tracker.give':
-      for (const other of Object.values(day.groups)) if (other.tracker === e.tracker) other.tracker = null;
-      g.tracker = e.tracker;
-      break;
   }
 }
 
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const OUTCOMES = ['talked', 'helped', 'reason', 'waved', 'skipped', 'missed'];
-const SOURCES = ['tracker', 'phone', 'marshal', 'shop'];
+const SOURCES = ['phone', 'marshal', 'shop'];
 const FAR = 4102444800000; // the year 2100
 
 /**
@@ -158,6 +150,7 @@ export function checkEvent(raw) {
     if ('from' in from) to.from = int(from.from, 0, 71, 'from');
     if ('carts' in from) to.carts = text(from.carts, 24);
     if ('note' in from) to.note = text(from.note, 200);
+    if ('players' in from) to.players = text(from.players, 200);
   };
 
   switch (raw.type) {
@@ -174,12 +167,10 @@ export function checkEvent(raw) {
       e.group = id(raw.group, 'group');
       e.i = int(raw.i, 0, 71, 'hole');
       e.part = raw.part == null ? null : (typeof raw.part === 'number' && raw.part >= 0 && raw.part <= 1 ? raw.part : fail('part is out of range'));
-      e.src = one(raw.src, SOURCES, 'source');
+      e.src = one(raw.src === 'tracker' ? 'phone' : raw.src, SOURCES, 'source'); // version 1.0 also knew devices of the course
       break;
     case 'call.visit': e.group = id(raw.group, 'group'); e.outcome = one(raw.outcome, OUTCOMES, 'outcome'); break;
     case 'call.snooze': e.group = id(raw.group, 'group'); e.until = ms(raw.until, 'until'); break;
-    case 'tracker.give': e.group = id(raw.group, 'group'); e.tracker = id(raw.tracker, 'tracker'); break;
-    case 'tracker.take': e.tracker = id(raw.tracker, 'tracker'); break;
     case 'hold.start': e.reason = text(raw.reason, 60); break;
     case 'hold.end': break;
     case 'paths': e.only = raw.only === true; break;
@@ -196,11 +187,12 @@ export function checkEvent(raw) {
  */
 export function eraseNames(events) {
   return events.map(e => {
-    if (e.type === 'group.add') return { ...e, name: '', note: '' };
+    if (e.type === 'group.add') return { ...e, name: '', note: '', ...('players' in e ? { players: '' } : {}) };
     if (e.type === 'group.edit') {
       const patch = { ...e.patch };
       if ('name' in patch) patch.name = '';
       if ('note' in patch) patch.note = '';
+      if ('players' in patch) patch.players = '';
       return { ...e, patch };
     }
     return e;

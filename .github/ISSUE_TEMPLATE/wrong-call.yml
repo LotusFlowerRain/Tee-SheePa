@@ -1,19 +1,19 @@
-name: The board blamed the wrong group
-description: The most useful report there is. It makes the board better for every course.
+name: Incorrect pace alert
+description: Report an alert that named the wrong group. These reports improve accuracy for every course.
 labels: [pace engine]
 body:
   - type: textarea
     id: story
     attributes:
-      label: Who was called, and who was really the reason?
-      placeholder: At 10:40 the board called the 8:30 group on hole 7. They were stuck behind the 8:20 group, who had lost a ball.
+      label: Which group was named in the alert, and which group caused the delay?
+      description: This page is public. Please use tee times instead of golfer names.
+      placeholder: At 10:40 the board raised an alert for the 8:30 group on hole 7. That group was held up by the 8:20 group, which had lost a ball.
     validations: { required: true }
   - type: checkboxes
     id: how
     attributes:
-      label: How did the board know where people were?
+      label: How were group positions recorded?
       options:
-        - label: Trackers
-        - label: Golfers' phones
-        - label: Notes by a marshal
-        - label: Only tee times
+        - label: Golfer check-in by phone
+        - label: Entries by a marshal
+        - label: Tee times only

@@ -35,7 +35,7 @@ function simulate({ slow, interval = 10, seed = 'a', seen = 'every hole', nudges
     book.add({ at: b.tee - 600 * MINUTE, type: 'group.add', group: b.id, tee: b.tee, name: b.name, size: b.size, mode: b.mode, route: b.route });
     book.add({ at: enter[0], type: 'group.start', group: b.id });
     enter.slice(1, -1).forEach((t, k) => {
-      if (seen === 'every hole' || k === 8) book.add({ at: t, type: 'seen', group: b.id, i: k + 1, part: 0, src: 'tracker' });
+      if (seen === 'every hole' || k === 8) book.add({ at: t, type: 'seen', group: b.id, i: k + 1, part: 0, src: 'phone' });
     });
     book.add({ at: enter[18], type: 'group.finish', group: b.id });
   }

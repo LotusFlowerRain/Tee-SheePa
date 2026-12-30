@@ -5,7 +5,7 @@
 // complete set. When a page opens it looks for changes in the background, loads
 // a new complete set, and only then switches, so old and new files never mix.
 //
-// It does not touch the server's data (/api, /track) or anything on another site.
+// It does not touch the server's data (/api, /c) or anything on another site.
 const NAME = 'tee-sheepa';
 const POINTER = `${NAME}-current`, DATA = `${NAME}-data`;
 const ROOT = new URL('./', self.location.href).href;
@@ -20,7 +20,7 @@ self.addEventListener('fetch', event => {
   const { request } = event, url = new URL(request.url);
   if (request.method !== 'GET' || !url.href.startsWith(ROOT)) return;
   const path = url.pathname.slice(new URL(ROOT).pathname.length);
-  if (/^(api|track)\//.test(path)) return;
+  if (/^(api|c)\//.test(path) || /^pilot(\.html)?$/.test(path)) return; // the page about the pilot is not part of the app
   // Some hosts redirect round.html to round.
   if (/^round(\.html)?$/.test(path)) event.respondWith(fromSet(`${ROOT}round.html`, request));
   else if (request.mode === 'navigate') {

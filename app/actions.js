@@ -27,24 +27,24 @@ export const actionsFor = store => {
     /** @param {GroupView} v */
     leave: v => write(store, { type: 'group.leave', group: v.id }, t('{name} left the course', { name: nameOf(v) })),
     /** @param {GroupView} v */
-    noshow: v => write(store, { type: 'group.noshow', group: v.id }, t('{name} did not turn up', { name: nameOf(v) })),
+    noshow: v => write(store, { type: 'group.noshow', group: v.id }, t('{name} marked as a no show', { name: nameOf(v) })),
     /** @param {GroupView} v */
-    reopen: v => write(store, { type: 'group.reopen', group: v.id }, t('{name} is back on the board', { name: nameOf(v) })),
+    reopen: v => write(store, { type: 'group.reopen', group: v.id }, t('{name} returned to the board', { name: nameOf(v) })),
     /** @param {GroupView} v */
     remove: v => write(store, { type: 'group.remove', group: v.id }, t('{name} removed from the tee sheet', { name: nameOf(v) })),
     /** Seen at a step of their own path. @param {GroupView} v @param {number} i @param {number|null} part */
     see: (v, i, part) => write(store, { type: 'seen', group: v.id, i, part, src: source }, t('{name} seen on {hole}', { name: nameOf(v), hole: store.course?.holes[v.path[i]].label ?? i + 1 })),
     /** @param {GroupView} v */
-    send: v => write(store, { type: 'call.sent', group: v.id }, t('Marked as on the way to {name}', { name: nameOf(v) })),
+    send: v => write(store, { type: 'call.sent', group: v.id }, t('Marshal dispatched to {name}', { name: nameOf(v) })),
     /** @param {GroupView} v @param {VisitOutcome} outcome */
-    visit: (v, outcome) => write(store, { type: 'call.visit', group: v.id, outcome }, outcome === 'missed' ? t('Noted: {name} not found', { name: nameOf(v) }) : t('Noted. {name} has two holes to catch up.', { name: nameOf(v) })),
+    visit: (v, outcome) => write(store, { type: 'call.visit', group: v.id, outcome }, outcome === 'missed' ? t('{name} not located', { name: nameOf(v) }) : t('Warning recorded. {name} has two holes to regain position.', { name: nameOf(v) })),
     /** @param {GroupView} v @param {number} minutes */
-    snooze: (v, minutes) => write(store, { type: 'call.snooze', group: v.id, until: store.now() + minutes * 60000 }, t('Quiet for {m} minutes', { m: minutes })),
+    snooze: (v, minutes) => write(store, { type: 'call.snooze', group: v.id, until: store.now() + minutes * 60000 }, t('Alert snoozed for {m} minutes', { m: minutes })),
     /** @param {string} reason */
-    hold: reason => write(store, { type: 'hold.start', reason }, t('Play is stopped. The clock stands still for everybody.')),
-    resume: () => write(store, { type: 'hold.end' }, t('Play goes on')),
+    hold: reason => write(store, { type: 'hold.start', reason }, t('Play is suspended. Pace clocks are paused for all groups.')),
+    resume: () => write(store, { type: 'hold.end' }, t('Play has resumed')),
     /** @param {boolean} only */
-    paths: only => write(store, { type: 'paths', only }, only ? t('Carts stay on the paths today. The goal allows for it.') : t('Carts may leave the paths again')),
+    paths: only => write(store, { type: 'paths', only }, only ? t('Cart path only is on. Time par is adjusted.') : t('Cart path only is off')),
   };
 };
 /** @typedef {ReturnType<typeof actionsFor>} Actions */

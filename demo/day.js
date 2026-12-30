@@ -1,7 +1,7 @@
 // The demo: a made-up Saturday on the real Stanford Golf Course. The groups are
 // invented. They play in the simulated world of core/world.js and are seen the
-// way real groups are: some carry a tracker, the others are noticed by a
-// marshal who rides round the course.
+// way real groups are: in most of them golfers have checked in with their phone, the
+// others are noticed by a marshal who rides round the course.
 // @ts-check
 import { makeCourse } from '../core/course.js';
 import { planAround, pointAlong } from '../core/geo.js';
@@ -14,7 +14,6 @@ import stanford from './course.js';
 /** @typedef {import('../core/types.d.ts').DayEvent} DayEvent */
 /** @typedef {import('../core/types.d.ts').LiveFix} LiveFix */
 /** @typedef {import('../core/types.d.ts').PhoneDot} PhoneDot */
-/** @typedef {import('../core/types.d.ts').TrackerInfo} TrackerInfo */
 /** @typedef {import('../core/world.js').Booking} Booking */
 /** @typedef {import('../core/world.js').Nudge} Nudge */
 
@@ -22,14 +21,14 @@ export const DEMO_DAY = '2026-06-13';
 /** The demo opens at this minute of the day, with one slow group already on the course. */
 export const DEMO_START = 10 * 60 + 18;
 
-/** Name, players, and what is special about them. `at` is a tee time out of the row, in minutes. @type {[string, number, {walk?: boolean, nine?: boolean, slow?: boolean, ball?: number, at?: number, clip?: string}?][]} */
+/** Name, players, and what is special about them. `at` is a tee time out of the row, in minutes. @type {[string, number, {walk?: boolean, nine?: boolean, slow?: boolean, ball?: number, at?: number}?][]} */
 const GROUPS = [
   ['Jankowski', 2], ['Mahoney', 4], ['Reyes', 3], ['Henderson', 4], ['Park / Lee', 2], ['Sullivan', 4, { walk: true }],
   ['Davis Corp', 4, { slow: true }], ['Johnson', 4], ['Park family', 3], ['Williams', 4], ['Chen duo', 2, { nine: true }], ['McKee / Russell', 4, { walk: true }],
   ['Okafor', 4], ['Rossi', 3], ['Nguyen', 2], ['Andersson', 4, { walk: true }], ['Brennan', 4], ['Castillo', 3, { ball: 4 }], ['Delgado', 4], ['Hoffman', 2],
   ['Martinez', 4], ['Iqbal', 3], ['Tanaka guests', 4], ['Kim / Patel', 2, { walk: true }], ['Moreau', 4], ['Lindqvist', 4], ['Vasquez', 3], ['Yamamoto', 4], ['Fitzgerald', 2, { walk: true }],
   ['Ibrahim', 4], ['Grigoryan', 4], ['Petrov', 3], ['Zimmerman', 4], ['Bhatt', 2], ['Larsson', 4, { walk: true }], ['Goldberg', 4], ['Tremblay', 4], ['Wong', 3], ['Underwood', 4], ['Oakley', 2],
-  ['Ellsworth', 2, { nine: true, at: 6 * 60 + 50, clip: 'CLIP24' }],
+  ['Ellsworth', 2, { nine: true, at: 6 * 60 + 50 }],
 ];
 /** More made-up names for the days before, with how fast they usually play: 1.2 is 20 percent slower than most. @type {[string, number][]} */
 const REGULARS = [
@@ -39,10 +38,9 @@ const REGULARS = [
 ];
 const SPEED = [0.95, 0.73, 0.8, 0.88, 0.95];
 const FIRST_TEE = 7 * 60;
-const CLIPS = 24, IN_USE = 20;
-const NO_CLIP = 1;
-/** Clips that need somebody: this one did not come back, and these are in the shop with this much battery. */
-const LOST = 'CLIP24', IN_SHOP = /** @type {Record<string, {battery: number, charging: boolean}>} */ ({ CLIP21: { battery: 14, charging: false }, CLIP22: { battery: 38, charging: true }, CLIP23: { battery: 96, charging: true } });
+/** First names for the golfers, and golfers who check in while somebody looks at the demo. */
+const FIRST = ['Tom', 'Ana', 'Marcus', 'Linda', 'Priya', 'Kenji', 'Rosa', 'David', 'Emily', 'Omar', 'Grace', 'Luis', 'Hannah', 'Victor', 'Mei', 'Paul', 'Nora', 'Sam', 'Irene', 'Jack'];
+export const ARRIVING = ['Elena Martinez', 'Farah Iqbal', 'Hiro Tanaka', 'Daniel Kim', 'Claire Moreau'];
 
 /** Minutes until a marshal who was sent has reached the group. */
 const RIDE = 5;
@@ -95,14 +93,14 @@ export function pastDay(day) {
     const { enter } = world[b.id], base = { group: b.id }, visit = visits.get(b.id);
     list.push({ ...base, id: `${day}-${b.id}-add`, at: groups[0].tee - 600 * MINUTE + k, type: 'group.add', tee: b.tee, name: b.name, size: b.size, mode: b.mode, route: b.route, carts: b.mode === 'walk' ? '' : String(1 + ((k * 2) % 60)) });
     enter.forEach((t, i) => list.push(i === 0 ? { ...base, id: `${day}-${b.id}-start`, at: t, type: 'group.start', by: 'Starter' } : i === enter.length - 1 ? { ...base, id: `${day}-${b.id}-finish`, at: t, type: 'group.finish', by: 'Shop' }
-      : { ...base, id: `${day}-${b.id}-${i}`, at: t, type: 'seen', i, part: 0, src: 'tracker' }));
+      : { ...base, id: `${day}-${b.id}-${i}`, at: t, type: 'seen', i, part: 0, src: 'phone' }));
     if (visit) list.push({ ...base, id: `${day}-${b.id}-visit`, at: visit, type: 'call.visit', outcome: 'talked', by: 'Ray' });
   });
   return list.sort((a, b) => a.at - b.at);
 }
 
-/** Three groups in four carry a clip. @param {number} k */
-const clipOf = k => GROUPS[k][2]?.clip ?? (k % 4 === NO_CLIP ? null : `CLIP${String(((k - Math.ceil((k - NO_CLIP) / 4)) % IN_USE) + 1).padStart(2, '0')}`);
+/** In three groups of four somebody has checked in with a phone. @param {number} k */
+const hasPhone = k => k % 4 !== 1;
 /** Carts are numbered in the order they leave the shed. @param {number} k */
 const cartsOf = k => GROUPS[k][2]?.walk ? '' : GROUPS[k][1] > 2 ? `${1 + ((k * 2) % 60)}, ${2 + ((k * 2) % 60)}` : String(1 + ((k * 2) % 60));
 
@@ -130,13 +128,12 @@ export function makeDemo(seed = 'oval') {
     /** @type {any[]} */
     const list = [];
     groups.forEach((b, k) => {
-      const { enter } = world[b.id], clip = clipOf(k);
+      const { enter } = world[b.id];
       list.push({ id: `${b.id}-add`, at: base - 10 * 60 * MINUTE + k, type: 'group.add', group: b.id, tee: b.tee, name: b.name, size: b.size, mode: b.mode, route: b.route, carts: cartsOf(k) });
-      if (clip) list.push({ id: `${b.id}-give`, at: b.tee - 8 * MINUTE, type: 'tracker.give', group: b.id, tracker: clip });
       enter.forEach((t, i) => {
         if (i === 0) list.push({ id: `${b.id}-start`, at: t, type: 'group.start', group: b.id, by: 'Starter' });
         else if (i === enter.length - 1) list.push({ id: `${b.id}-finish`, at: t, type: 'group.finish', group: b.id, by: 'Shop' });
-        else if (clip) list.push({ id: `${b.id}-${i}`, at: t, type: 'seen', group: b.id, i, part: 0, src: 'tracker' });
+        else if (hasPhone(k)) list.push({ id: `${b.id}-${i}`, at: t, type: 'seen', group: b.id, i, part: 0, src: 'phone' });
       });
     });
     // The marshal rides against the direction of play, three minutes a hole.
@@ -144,7 +141,7 @@ export function makeDemo(seed = 'oval') {
     for (let k = 0, t = base + 25 * MINUTE; k < 230; k++, t += 3 * MINUTE) {
       const hole = holes - 1 - (k % holes);
       groups.forEach((b, g) => {
-        const x = clipOf(g) ? null : whereIs(world[b.id], t);
+        const x = hasPhone(g) ? null : whereIs(world[b.id], t);
         if (x === null || Math.floor(x) !== hole) return;
         list.push({ id: `${b.id}-m${k}`, at: t, type: 'seen', group: b.id, i: hole, part: x % 1 < 0.3 ? 0.1 : x % 1 < 0.75 ? 0.5 : 0.9, src: 'marshal', by: 'Ray' });
       });
@@ -163,10 +160,11 @@ export function makeDemo(seed = 'oval') {
   /** Golfers who share the position of their phone. They spread over the hole, each on the way to their own ball. @param {number} g @param {number} x @param {number} now @returns {PhoneDot[]} */
   const phonesOf = (g, x, now) => {
     const hole = Math.floor(x), part = x % 1, line = lines[hole], { id, size } = groups[g];
-    const sharing = GROUPS[g][2]?.slow ? 3 : noise('shares', g) < 0.62 ? 1 + Math.floor(size * noise('phones', g)) : 0;
+    const sharing = GROUPS[g][2]?.slow ? 3 : noise('shares', g) < 0.62 ? 1 + Math.floor(size * noise('phones', g)) : 1;
+    const family = GROUPS[g][0].split(' / ').map(name => name.split(' ')[0]);
     return Array.from({ length: sharing }, (_, j) => {
       const { point, angle } = pointAlong(line, Math.min(1, Math.max(0, part / 0.93 + 0.05 * bell('along', g, j, hole)))), off = (6 + 24 * Math.sin(Math.PI * Math.min(1, part))) * bell('beside', g, j, hole) * 0.8;
-      return { id: `${id}-${j}`, group: id, at: now - Math.round(50_000 * noise('told', g, j)), point: plan.lonLat([point[0] - Math.sin(angle) * off, point[1] + Math.cos(angle) * off]) };
+      return { id: `${id}-${j}`, number: 1 + ((g * 4 + j) % 99), name: `${FIRST[(g * 7 + j * 3) % FIRST.length]} ${family[j % family.length]}`, joined: groups[g].tee - (25 - 3 * j) * MINUTE, group: id, at: now - Math.round(50_000 * noise('told', g, j)), point: plan.lonLat([point[0] - Math.sin(angle) * off, point[1] + Math.cos(angle) * off]) };
     });
   };
 
@@ -175,7 +173,7 @@ export function makeDemo(seed = 'oval') {
     /**
      * @param {number} now  demo time, ms
      * @param {DayEvent[]} own  what the visitor has recorded so far
-     * @returns {{events: DayEvent[], live: Record<string, LiveFix>, trackers: TrackerInfo[], phones: PhoneDot[]}}
+     * @returns {{events: DayEvent[], live: Record<string, LiveFix>, phones: PhoneDot[]}}
      */
     at(now, own) {
       const undone = new Set(own.map(e => e.type === 'undo' ? e.ref : ''));
@@ -204,29 +202,11 @@ export function makeDemo(seed = 'oval') {
       /** @type {PhoneDot[]} */
       const phones = [];
       groups.forEach((b, k) => {
-        const x = clipOf(k) ? whereIs(world[b.id], t) : null;
+        const x = hasPhone(k) ? whereIs(world[b.id], t) : null;
         if (x !== null) phones.push(...phonesOf(k, x, now));
         if (x !== null) live[b.id] = { at: now - Math.round(25 * noise('ago', k) * 1000), i: Math.floor(x), part: x % 1, point: onGround(k, x) };
       });
-      return { events: [...past, ...own, ...visits].sort((a, b) => a.at - b.at), live, trackers: clips(now, t), phones };
+      return { events: [...past, ...own, ...visits].sort((a, b) => a.at - b.at), live, phones };
     },
   };
-
-  /** The course's clips: most are out, some charge, and one was not handed back. @param {number} now @param {number} t @returns {TrackerInfo[]} */
-  function clips(now, t) {
-    return Array.from({ length: CLIPS }, (_, c) => {
-      const id = `CLIP${String(c + 1).padStart(2, '0')}`;
-      const k = groups.findLastIndex((b, g) => clipOf(g) === id && b.tee - 8 * MINUTE <= t);
-      const enter = k < 0 ? null : world[groups[k].id].enter;
-      const out = enter !== null && t < enter[enter.length - 1] + 12 * MINUTE;
-      const lost = id === LOST && enter !== null && !out;
-      const since = enter ? (t - (out ? enter[0] : enter[enter.length - 1])) / MINUTE : 0;
-      const full = 92 - Math.round(20 * noise('battery', c));
-      return {
-        id, label: `Clip ${String(c + 1).padStart(2, '0')}`, group: out || lost ? groups[k].id : null,
-        heardAt: lost ? now - Math.max(0, since - 20) * MINUTE : now - Math.round(40 * noise('heard', c)) * 1000,
-        ...(enter === null && IN_SHOP[id] ? IN_SHOP[id] : { battery: Math.round(out || lost ? full - Math.max(0, since) * 0.12 : Math.min(100, full - 25 + since * 0.4)), charging: !out && !lost && enter !== null }),
-      };
-    });
-  }
 }

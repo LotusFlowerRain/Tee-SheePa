@@ -78,7 +78,7 @@ export function readCall(text, board, course, lang = 'en') {
     nowhere = `does not play hole ${said.toUpperCase()}`;
   }
   who = ` ${who.trim()}`.replace(/\s(is|are|just|have|has|was)$/, '').replace(/^\s(the )*/, '').trim();
-  if (!who) return { problem: 'Type a cart, a tee time or a name, and then the hole, for example "14 7 green".', groups: [] };
+  if (!who) return { problem: 'Enter a cart, tee time or name, then the hole, for example "14 7 green".', groups: [] };
 
   const { named, by } = findGroups(who, board, course);
   if (!named.length) return { problem: `No group today has ${by}.`, groups: [] };
@@ -153,7 +153,7 @@ function byName(who, board) {
   const words = (/** @type {string} */ s) => s.replace(/[:.#]/g, ' ').replace(/ +/g, ' ').trim();
   const name = words(who);
   const start = new RegExp(` ${name}${/\d$/.test(name) ? '(?!\\d)' : ''}`, 'u');
-  return board.groups.filter(v => name !== '' && start.test(` ${words(plain(v.group.name))}`));
+  return board.groups.filter(v => name !== '' && [v.group.name, ...v.group.players.split(','), ...(v.group.golfers ?? [])].some(x => start.test(` ${words(plain(x))}`)));
 }
 
 /** Can this have happened to the group by now? @param {GroupView} v @param {RadioCall['what']} what @param {number} now */

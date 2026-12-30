@@ -5,6 +5,7 @@
 import { makeBackup } from '../../core/backup.js';
 import { checkCourse } from '../../core/course.js';
 import { checkEvent, inOrder } from '../../core/day.js';
+import { courseIdOf } from '../host.js';
 import { clock, flow, n, said, t } from '../lang.js';
 import { Store } from './base.js';
 import { openDb } from './db.js';
@@ -14,13 +15,12 @@ import { openDb } from './db.js';
 /** @typedef {import('./base.js').Role} Role */
 /** @typedef {import('./db.js').Db} Db */
 /** @typedef {import('./db.js').Parcel} Parcel */
-/** @typedef {import('../../core/types.d.ts').TrackerInfo} TrackerInfo */
 /** The key and the url are only there right after the link was made. @typedef {{id: string, role: Role, name: string, createdAt: number, usedAt: number|null, me: boolean, key?: string, url?: string}} Link */
 
 /** Pauses in milliseconds: between two questions, after somebody recorded something, and the longest one while the server does not answer. */
 const EVERY = 15_000, SOON = 300, LONGEST = 60_000;
 /** How long to wait for an answer. A whole backup takes longer than a few taps. */
-const PATIENCE = 20_000, PATIENCE_BACKUP = 180_000;
+const PATIENCE = 20_000, PATIENCE_BACKUP = 180_000, PATIENCE_BELL = 40_000;
 /** The most events the server takes at once. */
 const BATCH = 500;
 
@@ -33,7 +33,7 @@ export class ServerError extends Error {
     this.spoken = spoken;
   }
 }
-const noConnection = () => new ServerError(0, t('There is no connection to the server. Try again in a moment.'));
+const noConnection = () => new ServerError(0, t('The server cannot be reached. Try again in a moment.'));
 
 /**
  * One request to a server.
@@ -62,9 +62,9 @@ export async function request(address, key, method, path, body, patience = PATIE
     if (!answer) throw noConnection();
     return answer;
   }
-  if (status === 401) throw new ServerError(401, t('This link no longer works. Ask the manager for a new one.'));
+  if (status === 401) throw new ServerError(401, t('This link is no longer valid. Ask your manager for a new one.'));
   if (typeof answer?.error === 'string') throw new ServerError(status, answer.error, true);
-  throw new ServerError(status, t('The server has a problem (error {status}).', { status }));
+  throw new ServerError(status, t('Server error ({status}).', { status }));
 }
 
 /** The server looked at the entry and does not want it, so sending it again is of no use. @param {unknown} e */
@@ -74,8 +74,6 @@ export class ServerStore extends Store {
   kind = /** @type {const} */ ('server');
   /** The least there is, until the server says more. @type {Role} */
   role = 'display';
-  /** @type {TrackerInfo[]} */
-  trackers = [];
   /** Entries the server did not accept, with its reason. They stay until forgetRefused(). @type {{event: DayEvent, day: string, why: string}[]} */
   refused = [];
   /** The server answered at least once and knows this key. */
@@ -116,6 +114,8 @@ export class ServerStore extends Store {
   /** @type {ReturnType<typeof setTimeout>|undefined} */
   #timer;
   #closed = false;
+  /** The question that stays open until a golfer checks in. */
+  #listening = false;
   #onVisibility = () => { if (!document.hidden || this.#unsent.length) void this.sync(); };
   /** The first request after this event often fails, because the phone is still connecting. Then the next one comes soon, and not after the long pause of before. */
   #onOnline = () => { this.#failures = 0; void this.sync(); };
@@ -220,26 +220,37 @@ export class ServerStore extends Store {
   /** The answer has the address to send to that person. It cannot be shown again later. @param {Role} role @param {string} name @returns {Promise<Link>} */
   async addLink(role, name) {
     const link = await this.#call('POST', 'links', { role, name });
-    return { ...link, url: `${this.#site}/#k=${link.key}` };
+    return { ...link, url: this.link(link.key) };
   }
   /** @param {string} id */
   async removeLink(id) { await this.#call('DELETE', `links/${encodeURIComponent(id)}`); }
-  /** The address to type into the trackers. @param {boolean} [renew] make a new one, the old one stops working @returns {Promise<string>} */
-  async trackAddress(renew = false) { return this.#site + (await this.#call(renew ? 'POST' : 'GET', 'track-address')).path; }
+  /** The link that opens this course with a key. @param {string} [key] its own when there is none */
+  link(key = this.key) { return `${this.#site}#k=${this.#id}${key}`; }
   /** The page that golfers open. With a group, they do not have to choose their tee time. @param {string} code @param {string} [group] */
-  roundLink(code, group) { return `${this.#site}/round.html#${code}${group ? `.${group}` : ''}`; }
+  roundLink(code, group) { return `${this.#site}round.html#${this.#id}${code}${group ? `.${group}` : ''}`; }
   /** The code on the poster, null while sharing is switched off. @returns {Promise<string|null>} */
   async phoneCode() { return (await this.#call('GET', 'phones')).code; }
   /** Switch sharing on, or replace the code. @returns {Promise<string>} */
-  async newPhoneCode() { return (await this.#call('POST', 'phones')).code; }
+  async newPhoneCode() { const { code } = await this.#call('POST', 'phones'); await this.sync(); return code; }
   /** Switch sharing off. Every phone is disconnected. */
   async closePhones() { await this.#call('DELETE', 'phones'); await this.sync(); }
   /** Disconnect the phones of one group. @param {string} group */
   async dropPhones(group) { await this.#call('DELETE', `phones/${encodeURIComponent(group)}`); await this.sync(); }
-  /** @param {string} id @param {string} label */
-  async labelTracker(id, label) { await this.#call('PUT', `trackers/${encodeURIComponent(id)}`, { label }); await this.sync(); }
+  /** @param {string} id @param {{group: string, name: string}} to */
+  async placePhone(id, to) {
+    // The group may have been added a moment ago. Then the server has to hear of it first.
+    if (this.#unsent.length) await this.sync();
+    await this.#call('PUT', `phones/${encodeURIComponent(id)}`, to);
+    await this.sync();
+  }
   /** @param {string} id */
-  async forgetTracker(id) { await this.#call('DELETE', `trackers/${encodeURIComponent(id)}`); await this.sync(); }
+  async dropPhone(id) { return this.dropPhones(id); }
+  /** On the shared server, and not on one of the course's own. */
+  get hosted() { return courseIdOf(this.address) !== ''; }
+  /** Take the course off the shared server, with everything about it. */
+  async erase() { await this.#call('DELETE', 'course'); }
+  /** Disconnect all phones that nobody has given a name. */
+  async dropWaiting() { await this.dropPhones('waiting'); }
   /** Everything on the server, in the format of core/backup.js. @returns {Promise<import('../../core/backup.js').Backup>} */
   async backup() { return this.#call('GET', 'backup', undefined, PATIENCE_BACKUP); }
   /** Replace the course and all days on the server. @param {{course: Course, days: Record<string, DayEvent[]>, savedAt: number|null}} backup what readBackup() returned */
@@ -257,7 +268,9 @@ export class ServerStore extends Store {
     return this.#next;
   }
 
-  get #site() { return this.address || location.origin; }
+  /** The folder with the pages. The shared server has the same pages for all courses, and golfers get those of this site. */
+  get #site() { return this.hosted ? new URL('./', document.baseURI).href : `${this.address || location.origin}/`; }
+  get #id() { return this.hosted ? `${courseIdOf(this.address)}/` : ''; }
   get #unsent() { return this.#outbox.filter(p => !p.why); }
   /** @param {string} method @param {string} path @param {unknown} [body] @param {number} [patience] */
   #call(method, path, body, patience) { return request(this.address, this.key, method, path, body, patience); }
@@ -348,18 +361,43 @@ export class ServerStore extends Store {
     this.me = a.me.name;
     this.joined = true;
     this.expired = false;
+    void this.#listen();
     if (isNew) await this.#remember();
 
+    this.phones = a.phones ?? []; // those of today, whatever day is on the screen
+    this.code = a.code;
     if (turn !== this.#turn) return; // somebody opened another day in the meantime
     this.live = a.live;
-    this.phones = a.phones ?? [];
-    this.trackers = a.trackers;
     if (!a.full && !a.events.length) return;
     if (a.full) this.#known.clear();
     for (const e of readEvents(a.events)) this.#known.set(e.id, e);
     this.#place = { gen: a.gen, seq: a.seq };
     this.#show();
     if (this.isToday) await this.#db.set('serverDay', { address: this.address, day, place: this.#place, heardAt: this.#heardAt, events: [...this.#known.values()] }).catch(() => {});
+  }
+
+  /**
+   * Hear at once that somebody has checked in, also while the window is behind others. The
+   * usual questions go on beside it. So when this one fails, everything comes a few seconds later.
+   */
+  async #listen() {
+    if (this.#listening || !['manager', 'shop'].includes(this.role)) return;
+    this.#listening = true;
+    let rung = '';
+    while (!this.#closed && this.joined) {
+      const before = Date.now();
+      try {
+        const answer = await request(this.address, this.key, 'GET', `bell?${new URLSearchParams({ since: rung })}`, undefined, PATIENCE_BELL);
+        if (typeof answer.rung !== 'number') break; // an older server
+        if (rung !== '' && String(answer.rung) !== rung) await this.sync();
+        rung = String(answer.rung);
+        // The shared server says itself when it wants to be asked again, see bell() in server/app.js.
+        if (typeof answer.pause === 'number') { await new Promise(done => { setTimeout(done, answer.pause); }); continue; }
+        if (Date.now() - before > 1000) continue;
+      } catch (e) { if (e instanceof ServerError && [401, 403, 404].includes(e.status)) break; }
+      await new Promise(done => { setTimeout(done, rung === '' ? 200 : 2000); });
+    }
+    this.#listening = false;
   }
 
   /** What a phone needs to start without a signal. */
@@ -411,19 +449,19 @@ export class ServerStore extends Store {
   /** @returns {Store['health']} */
   #describe() {
     const trouble = this.#trouble, waiting = this.#unsent.length;
-    const entries = waiting ? n(waiting, '1 entry is waiting to be sent.', '{n} entries are waiting to be sent.') : '';
+    const entries = waiting ? n(waiting, '1 entry is pending sync.', '{n} entries are pending sync.') : '';
     const say = (/** @type {string[]} */ ...text) => flow(text.filter(Boolean));
     if (trouble instanceof ServerError && trouble.status === 401) return { state: 'problem', text: say(said(trouble.message), entries) };
     if (this.refused.length) {
       const { why } = this.refused[this.refused.length - 1];
-      return { state: 'problem', text: say(n(this.refused.length, '1 entry was not accepted: {why}', '{n} entries were not accepted. The last one: {why}', { why: said(why) })) };
+      return { state: 'problem', text: say(n(this.refused.length, '1 entry was rejected: {why}', '{n} entries were rejected. Most recent: {why}', { why: said(why) })) };
     }
     if (!trouble && !waiting) return { state: 'ok', text: t('Saved on the server.') };
-    const stay = waiting && this.#memoryOnly ? t('Keep this page open until they are sent.') : '';
-    const short = trouble ? (waiting ? t('Offline, {n} to send', { n: waiting }) : t('Offline')) : t('{n} to send', { n: waiting });
+    const stay = waiting && this.#memoryOnly ? t('Keep this page open until they are synced.') : '';
+    const short = trouble ? (waiting ? t('Offline, {n} pending', { n: waiting }) : t('Offline')) : t('{n} pending', { n: waiting });
     if (!trouble) return { state: 'waiting', short, text: say(entries, stay) };
     const what = trouble instanceof ServerError && !trouble.status ? t('No connection.') : said(/** @type {Error} */ (trouble).message);
-    const since = this.#heardAt && this.course ? t('Last news at {time}.', { time: clock(this.#heardAt, this.course.tz) }) : '';
+    const since = this.#heardAt && this.course ? t('Last update at {time}.', { time: clock(this.#heardAt, this.course.tz) }) : '';
     return { state: 'waiting', short, text: say(what, entries, stay, since) };
   }
 }

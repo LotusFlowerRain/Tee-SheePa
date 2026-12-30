@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tee-SheePa: pace of play management for golf operations</title>
+  <meta name="description" content="See which group is out of position, which groups are held up behind it, and where to send your marshal. Now looking for pilot golf courses.">
+  <meta property="og:title" content="Tee-SheePa: pace of play management for golf operations">
+  <meta property="og:description" content="See which group is out of position, which groups are held up behind it, and where to send your marshal.">
+  <meta property="og:image" content="https://lotusflowerrain.github.io/Tee-SheePa/docs/images/preview.jpg">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin">
+  <meta name="theme-color" content="#14322a">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app/styles/base.css">
+  <link rel="stylesheet" href="app/styles/pilot.css">
+  <link rel="preload" href="assets/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body class="pilot">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wide">
+      <a class="name" href="pilot.html"><img src="assets/icons/icon.svg" width="34" height="34" alt="">Tee-SheePa</a>
+      <nav aria-label="Main"><a href="#video">Video</a><a href="#shift">How it works</a><a href="#pilot">Pilot</a><a class="btn" href="index.html#/live">Open live demo</a></nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <img class="ground" src="docs/images/photo-green.webp" width="2200" height="1146" alt="A golf green with the flag in, trees and a lake behind it" fetchpriority="high">
+      <div class="wide">
+        <h1>Know which group is out of position.</h1>
+        <p>Tee-SheePa is pace of play software for golf operations. It shows your golf shop where every group is, which one is causing the delay, and where to send the marshal.</p>
+        <p class="do"><a class="btn main" href="#video">Watch the demo</a><a class="btn" href="#pilot">About the pilot</a></p>
+      </div>
+      <img class="board" src="docs/images/live-board.webp" width="2400" height="1680" alt="The live board. 19 groups on the course, 15 on pace. A pace alert on hole 9 says Davis Corp is out of position with three groups held up behind it.">
+    </section>
+
+    <section class="wide problem">
+      <div>
+        <h2>A late group is not always a slow group.</h2>
+        <p>On a full tee sheet, one group out of position can put every group behind it over time par. A marshal who works from the clock alone ends up warning golfers who are already waiting on the tee, and the open hole stays open.</p>
+        <p>Tee-SheePa divides each group's time over par into slow play and time held up, then points to the group with open holes ahead.</p>
+      </div>
+      <div class="card-wrap">
+        <table class="card">
+          <caption>Demo tee sheet, Saturday, 10:18 AM. Minutes over time par.</caption>
+          <thead><tr><th scope="col">Group</th><th scope="col">Hole</th><th scope="col">Over</th><th scope="col">Slow play</th><th scope="col">Held up</th><th scope="col">Marshal</th></tr></thead>
+          <tbody>
+            <tr class="slow"><th scope="row">Davis Corp</th><td>9</td><td>23</td><td><b>23</b></td><td>0</td><td>Dispatch</td></tr>
+            <tr><th scope="row">Johnson</th><td>9</td><td>18</td><td>0</td><td><b>18</b></td><td>No action</td></tr>
+            <tr><th scope="row">Park family</th><td>8</td><td>17</td><td>0</td><td><b>17</b></td><td>No action</td></tr>
+            <tr><th scope="row">Williams</th><td>7</td><td>9</td><td>0</td><td><b>9</b></td><td>No action</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="film" id="video">
+      <div class="wide">
+        <h2>One Saturday morning on the board</h2>
+        <p>Check-in at the counter, a pace alert on hole 9, and the projected round time after a marshal is dispatched. Captioned, no sound.</p>
+        <video controls playsinline preload="none" poster="docs/images/video-poster.jpg" width="1920" height="1080">
+          <source src="docs/video/tee-sheepa-demo.mp4" type="video/mp4">
+          <a href="docs/video/tee-sheepa-demo.mp4">Download the video</a>
+        </video>
+      </div>
+    </section>
+
+    <section class="wide shift" id="shift">
+      <h2>How it fits into a shift</h2>
+      <ol>
+        <li>
+          <div><h3>Check-in at the counter</h3>
+          <p>Golfers scan one printed code with their phone. A check-in card opens on the golf shop screen, staff confirm the name and assign the tee time.</p>
+          <p>No app to download, no account, and no GPS units to hand out, charge or collect.</p></div>
+          <img src="docs/images/counter.webp" width="1920" height="1185" loading="lazy" alt="The printed counter card with the check-in code, and the page that opens on the golfer's phone">
+        </li>
+        <li>
+          <div><h3>Position on the course</h3>
+          <p>Golfers use the page for yardages to the front, center and back of each green. Each time they open it, the group's position updates on your course map.</p>
+          <p>Location is shared on the course only, for that round only, and is deleted when the round ends.</p></div>
+          <img src="docs/images/phones.webp" width="1920" height="1185" loading="lazy" alt="Three phones: the marshal's alert, the golfer check-in page and yardages to the green">
+        </li>
+        <li>
+          <div><h3>Pace alert and marshal dispatch</h3>
+          <p>When a group falls out of position, the alert shows the hole, the minutes lost, the groups held up behind it and the projected effect on the tee sheet.</p>
+          <p>The marshal gets the same alert on a phone, with a suggested approach. The board then tracks whether the group recovers.</p></div>
+          <img src="docs/images/course-map.webp" width="1860" height="1163" loading="lazy" alt="Course map with one group selected. Its time over par is shown hole by hole.">
+        </li>
+        <li>
+          <div><h3>End of day report</h3>
+          <p>Average round time, first tee performance, wait time by hole, and whether your tee time interval suits your bottleneck hole.</p></div>
+          <img src="docs/images/reports.webp" width="1860" height="1935" loading="lazy" alt="A daily pace report with recommendations and the progress of every group">
+        </li>
+      </ol>
+    </section>
+
+    <section class="needs">
+      <div class="wide">
+        <div><h2>What your course needs</h2>
+          <ul>
+            <li>A computer with a web browser in the golf shop.</li>
+            <li>Your tee sheet, pasted from any booking system or imported from Excel or CSV.</li>
+            <li>One printed check-in code for the counter.</li>
+            <li>A course map. More than 15,000 courses are already included.</li>
+          </ul></div>
+        <div><h2>What to know before you try it</h2>
+          <ul>
+            <li>A phone reports its position only while the page is open. One golfer per group checking a yardage about once per hole is enough. Positions in between are estimated.</li>
+            <li>It works next to your booking system. It does not take reservations or payments, and it does not control carts.</li>
+            <li>It has been tested on simulated tee sheets, not yet on a full day at a golf course. That is the purpose of the pilot.</li>
+          </ul></div>
+      </div>
+    </section>
+
+    <section class="ask" id="pilot">
+      <img class="ground" src="docs/images/photo-fairway.webp" width="2200" height="1089" loading="lazy" alt="A golfer beside a cart hits toward a green, with tall pines behind">
+      <div class="wide">
+        <div class="letter">
+          <h2>Looking for pilot courses</h2>
+          <p>I am a Stanford student and I play a lot of golf. I have spent many rounds waiting on the tee with no idea where the delay was. Many pace systems depend on GPS units on every cart or bag. I wanted a simpler, lower-cost way for a course to see the problem, so I built one that uses the phones golfers already carry.</p>
+          <p>Before I build further, I would like to know how many courses have this problem and would be willing to try this. If that is you, I would like to hear:</p>
+          <ul>
+            <li>When and where does play back up at your course?</li>
+            <li>How does your staff find the group causing it today?</li>
+            <li>What would you need to see before running this on a weekend?</li>
+          </ul>
+          <p>For pilot courses, I will help set up your course and answer questions while you use it. The pilot is free, and the software will stay free for golf courses afterward.</p>
+          <p>All feedback is welcome, including why it would not work at your course.</p>
+          <p class="sign">Bill Li</p>
+          <p class="do"><a class="btn main" href="mailto:lizeyu@stanford.edu?subject=Pace%20of%20play%20at%20our%20course">Email me about your course</a><a class="btn" href="index.html#/live">Open live demo</a></p>
+          <p class="small">Or write to <a href="mailto:lizeyu@stanford.edu">lizeyu@stanford.edu</a>. One line is plenty.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wide foot">
+    <p><a href="https://github.com/LotusFlowerRain/Tee-SheePa/blob/main/docs/privacy.md">Privacy</a><a href="https://github.com/LotusFlowerRain/Tee-SheePa/blob/main/docs/guide.md">Operator guide</a><a href="https://github.com/LotusFlowerRain/Tee-SheePa">Source code</a></p>
+    <p>The demo shows simulated groups on a map of Stanford Golf Course. This is a personal project. It is not affiliated with or endorsed by Stanford University. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Aerial imagery: USDA, USGS. Course photographs: Carol M. Highsmith Archive, Library of Congress, taken at Grand National and Magnolia Grove, Alabama. These courses do not use or endorse Tee-SheePa.</p>
+  </footer>
+</body>
+</html>

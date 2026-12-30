@@ -39,7 +39,7 @@ async function fromLibrary(place, signal, enough) {
   const courses = site.map(c => ({ name: c.name, holes: c.pars.length }));
   const pick = (/** @type {string} */ name) => {
     const c = site.find(x => x.name === name) ?? site[0], map = shapes?.(c);
-    return { ...c, map: map ?? c.map, courses, warnings: map ? [] : [t('The greens and fairways are drawn from the lines of the holes. You can load the real shapes later in the settings.')] };
+    return { ...c, map: map ?? c.map, courses, warnings: map ? [] : [t('Greens and fairways are approximated from the hole routing. You can load the mapped shapes later in Settings.')] };
   };
   return { place, site: site[0].site, course: pick(''), pick };
 }
@@ -48,7 +48,7 @@ async function fromLibrary(place, signal, enough) {
 async function fromInternet(place, signal) {
   const [lon, lat] = place.at ?? [0, 0];
   const answer = await askMaps(courseQuery({ type: String(place.type), id: Number(place.id) }), lat, lon, signal);
-  if (!answer) throw new Error(t('The map did not arrive. The map servers are busy, or this computer is offline. Try again in a minute, or enter the holes by hand.'));
+  if (!answer) throw new Error(t('The course map could not be loaded. The map service may be busy, or this computer is offline. Try again in a minute or enter the scorecard manually.'));
   const pick = (/** @type {string} */ name) => { const c = readCourse(answer, name); return { ...c, name: c.name || place.name }; };
   return { place, site: siteIn(answer), course: pick(''), pick };
 }
@@ -99,29 +99,29 @@ export function FindCourse({ start = '', onFound, onByHand }) {
     return html`<div class="start-load" role="status">
       <div><h3>${load.place.name}</h3><p class="muted small">${load.place.where}</p></div>
       ${load.error ? html`<p class="note warn">${load.error}</p>` : html`<div class="start-bar"><i></i></div>
-        <p>${load.place.entry ? t('The holes are there. Loading the shapes of the greens, fairways and bunkers, this takes a few seconds.') : t('Loading the holes, fairways and greens. This takes 5 to 30 seconds.')}</p>`}
+        <p>${load.place.entry ? t('Holes loaded. Loading greens, fairways and bunkers.') : t('Loading course map. This can take up to 30 seconds.')}</p>`}
       <div class="row">
         ${load.error ? html`<button class="btn main" type="button" onClick=${() => choose(load.place)}>${t('Try again')}</button>`
-          : load.place.entry && html`<button class="btn" type="button" onClick=${() => enough.current.abort()}>${t('Go on without the shapes')}</button>`}
+          : load.place.entry && html`<button class="btn" type="button" onClick=${() => enough.current.abort()}>${t('Continue without shapes')}</button>`}
         <button class="btn quiet" type="button" onClick=${back}>${t('Choose another course')}</button>
-        ${load.error && onByHand && html`<button class="btn quiet" type="button" onClick=${() => { stop.current.abort(); onByHand(load.place.name); }}>${t('Enter the holes by hand')}</button>`}
+        ${load.error && onByHand && html`<button class="btn quiet" type="button" onClick=${() => { stop.current.abort(); onByHand(load.place.name); }}>${t('Enter scorecard manually')}</button>`}
       </div></div>`;
   }
   const typed = words.length > 1;
   return html`<div class="start-find">
     <label class="sr" for=${id}>${t('Search for a course by name or town')}</label>
     <div class="start-search"><${Icon} name="search" size=${20} />
-      <input ref=${field} id=${id} type="search" autocomplete="off" spellcheck=${false} placeholder=${t('Name of the course or the town')} value=${text} onInput=${(/** @type {any} */ e) => setText(e.target.value)}
+      <input ref=${field} id=${id} type="search" autocomplete="off" spellcheck=${false} placeholder=${t('Course name or town')} value=${text} onInput=${(/** @type {any} */ e) => setText(e.target.value)}
         onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'ArrowDown') { e.preventDefault(); /** @type {HTMLElement|null|undefined} */ (field.current?.closest('.start-find')?.querySelector('li button'))?.focus(); } }} /></div>
     <p class="sr" role="status">${typed ? n(places.length, '1 course found', '{n} courses found') : ''}</p>
     ${places.length > 0 && html`<ul class="start-places">${places.map(p => html`<li key=${p.key}><button type="button" onClick=${() => choose(p)}>
       <${Icon} name="flag" /><span><b>${p.name}</b><small>${listed([p.where, p.holes && holesText(p.holes)])}</small></span><${Icon} name="right" size=${16} /></button></li>`)}</ul>`}
-    ${!typed ? html`<p class="start-hint">${t('More than 15,000 courses are built in, with their holes, pars and lengths.')}</p>`
-      : html`<p class="start-hint">${online === 'busy' ? t('Searching the newest map.')
-        : online === 'failed' ? t('The search on the internet does not answer. Try again in a minute, or enter the holes by hand.')
-        : online === 'done' ? (places.length ? t('These are from the newest map.') : t('Nobody has put a course with this name on the map yet. Enter the holes by hand, the board works without a map.'))
-        : html`${places.length ? t('Your course is not in the list?') : t('No course with this name is built in.')} <button class="link start-online" type="button" onClick=${askOnline}>${t('Search the newest map on the internet')}</button>`}</p>`}
-    <p class="start-credit">${t('What you type stays on this computer, unless you search on the internet (photon.komoot.io). The shapes of the course come from a public map server, and its logo from its website.')}${' '}
+    ${!typed ? html`<p class="start-hint">${t('More than 15,000 courses included, with holes, pars and yardages.')}</p>`
+      : html`<p class="start-hint">${online === 'busy' ? t('Searching current map data.')
+        : online === 'failed' ? t('Online search is not responding. Try again in a minute or enter the scorecard manually.')
+        : online === 'done' ? (places.length ? t('Results from current map data.') : t('No course with this name is on the map. Enter the scorecard manually. The board works without a map.'))
+        : html`${places.length ? t('Course not listed?') : t('No matching course in the built-in list.')} <button class="link start-online" type="button" onClick=${askOnline}>${t('Search online')}</button>`}</p>`}
+    <p class="start-credit">${t('Your search stays on this computer unless you search online (photon.komoot.io). Course shapes come from a public map server and the logo from the course website.')}${' '}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${CREDIT}</a></p>
   </div>`;
 }

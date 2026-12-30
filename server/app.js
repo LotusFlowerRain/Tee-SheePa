@@ -1,29 +1,29 @@
 // The server behind docs/api.md: links with keys, the shared log of the day, the
-// course, and positions from trackers. A plain function from a request to an
+// course, and the phones of golfers. A plain function from a request to an
 // answer, with nothing in it that only runs on Node or only on Cloudflare.
 // @ts-check
 import { checkForeignEvent, makeBackup, readBackup } from '../core/backup.js';
 import { checkCourse } from '../core/course.js';
 import { eraseNames, foldDay, newId } from '../core/day.js';
-import { HOUR, MINUTE, addDays } from '../core/time.js';
-import { readTracker } from '../core/trackers.js';
-import { EVENTS_PER_DAY, giveOut, logOf, moved, newTracker, todayAt } from './follow.js';
-import { closeCode, dropPhones, endRounds, leaveRound, openRound, readCode, readRound, renewCode, takeHere } from './phones.js';
+import { HOUR, MINUTE, addDays, minuteOfDay } from '../core/time.js';
+import { EVENTS_PER_DAY, giveOut, logOf, todayAt } from './follow.js';
+import { closeCode, dropPhones, endRounds, leaveRound, openRound, placePhone, readCode, readRound, renewCode, takeHere } from './phones.js';
 import { BODY, MB, NO_KEY, Refusal, TOO_MANY, hashOf, json, newKey, readText, tries, words } from './http.js';
 
 /** @typedef {import('../core/types.d.ts').DayEvent} DayEvent */
-/** @typedef {import('../core/types.d.ts').Reading} Reading */
 /** @typedef {import('./data.js').Data} Data */
 /** @typedef {import('./data.js').Link} Link */
 /** @typedef {import('./data.js').Role} Role */
-/** @typedef {import('./data.js').Tracker} Tracker */
 
-/** What the platform provides. `address` is the client's, for the limit on wrong keys. @typedef {{data: Data, now: () => number, version: string, address: string}} Env */
-/** One request on its way through. @typedef {{request: Request, url: URL, data: Data, now: number, version: string, address: string, link: Link, id: string}} Call */
+/** What the platform provides. `address` is the client's, for the limit on wrong keys. `erase` deletes a course from the shared server. @typedef {{data: Data, now: () => number, version: string, address: string, erase?: () => Promise<void>}} Env */
+/** One request on its way through. @typedef {{request: Request, url: URL, data: Data, now: number, version: string, address: string, erase?: () => Promise<void>, link: Link, id: string}} Call */
 
 const RESTORE = 20 * MB;
+/** On the shared server, where one course must not take the room of the others. In days, and in bytes for a whole backup. */
+const HOSTED_BACK = 14, HOSTED_AHEAD = 60, HOSTED_RESTORE = 6 * MB;
 const EVENTS_PER_REQUEST = 500;
-const DEVICES = 500;
+/** Milliseconds a question may stay open until somebody checks in. Networks cut a silent connection after half a minute or more. */
+const OPEN_FOR = 25_000;
 /** @type {Record<string, Role[]>} */
 const ROLES = { manager: ['manager'], shop: ['manager', 'shop'], writers: ['manager', 'shop', 'marshal'], all: ['manager', 'shop', 'marshal', 'display'] };
 const MARSHAL_MAY = /^(seen|group\.(start|finish|leave|noshow|reopen)|call\..+|hold\..+|undo)$/;
@@ -35,15 +35,12 @@ const ROUTES = [
   ['GET', /^\/api\/sync$/, ROLES.all, sync],
   ['POST', /^\/api\/events$/, ROLES.writers, postEvents],
   ['PUT', /^\/api\/course$/, ROLES.manager, putCourse],
+  ['DELETE', /^\/api\/course$/, ROLES.manager, eraseCourse],
   ['GET', /^\/api\/days$/, ROLES.all, call => ({ days: call.data.days() })],
   ['DELETE', /^\/api\/days\/([^/]+)$/, ROLES.manager, deleteDay],
   ['GET', /^\/api\/links$/, ROLES.manager, call => ({ links: call.data.links().map(l => shown(l, call.link)) })],
   ['POST', /^\/api\/links$/, ROLES.manager, postLink],
   ['DELETE', /^\/api\/links\/([^/]+)$/, ROLES.manager, deleteLink],
-  ['PUT', /^\/api\/trackers\/([^/]+)$/, ROLES.shop, putTracker],
-  ['DELETE', /^\/api\/trackers\/([^/]+)$/, ROLES.shop, deleteTracker],
-  ['GET', /^\/api\/track-address$/, ROLES.manager, call => ({ path: `/track/${call.data.meta('track') ?? newTrackSecret(call.data)}` })],
-  ['POST', /^\/api\/track-address$/, ROLES.manager, call => ({ path: `/track/${newTrackSecret(call.data)}` })],
   // Golfers' phones, see server/phones.js. The first four check a code or a key of their own.
   ['POST', /^\/api\/round$/, null, openRound],
   ['GET', /^\/api\/round$/, null, readRound],
@@ -52,7 +49,9 @@ const ROUTES = [
   ['GET', /^\/api\/phones$/, ROLES.writers, readCode],
   ['POST', /^\/api\/phones$/, ROLES.manager, renewCode],
   ['DELETE', /^\/api\/phones$/, ROLES.manager, closeCode],
+  ['PUT', /^\/api\/phones\/([^/]+)$/, ROLES.shop, placePhone],
   ['DELETE', /^\/api\/phones\/([^/]+)$/, ROLES.shop, dropPhones],
+  ['GET', /^\/api\/bell$/, ROLES.shop, bell],
   ['GET', /^\/api\/backup$/, ROLES.manager, backup],
   ['POST', /^\/api\/restore$/, ROLES.manager, restore],
 ];
@@ -72,9 +71,7 @@ export async function handle(request, env) {
 /** @param {Request} request @param {Env} env @returns {Promise<Response>} */
 async function respond(request, env) {
   const url = new URL(request.url);
-  const track = /^\/track\/([^/]+)\/?$/.exec(url.pathname);
   try {
-    if (track) return await positions(request, url, track[1], env);
     if (request.method === 'OPTIONS') return preflight();
     return await answer(request, url, env);
   } catch (error) {
@@ -107,7 +104,7 @@ async function answer(request, url, env) {
   const call = { ...env, now, request, url, link: NOBODY, id: decoded(path.exec(url.pathname)?.[1] ?? '') };
   if (roles) {
     call.link = await identify(call);
-    if (!roles.includes(call.link.role)) throw new Refusal(403, 'Your link does not allow this. Ask the manager.');
+    if (!roles.includes(call.link.role)) throw new Refusal(403, 'Your access link does not permit this. Ask your manager.');
   }
   const body = await run(call);
   return body instanceof Response ? body : json(body);
@@ -139,13 +136,6 @@ async function identify(call) {
   // To the hour is enough for "last used", and saves a write per request.
   if (link.usedAt === null || now - link.usedAt > HOUR) optional(() => data.useLink(hash, now));
   return link;
-}
-
-/** @param {Data} data */
-function newTrackSecret(data) {
-  const secret = newKey();
-  data.setMeta('track', secret);
-  return secret;
 }
 
 // Reading what was sent
@@ -186,7 +176,7 @@ function checkDay(day) {
 
 /** @param {Call} call */
 function hello({ data, version }) {
-  return { app: 'tee-sheepa', version, claimed: data.links().length > 0, course: data.course().course?.name ?? null };
+  return { app: 'tee-sheepa', version, hosted: data.hosted, claimed: data.links().length > 0, course: data.course().course?.name ?? null };
 }
 
 /** @param {Call} call */
@@ -195,8 +185,10 @@ async function claim(call) {
   if (!tries(call)) throw new Refusal(429, TOO_MANY);
   const name = words((await readBody(call)).name, 40), key = newKey(), hash = await hashOf(key);
   data.transaction(() => {
-    if (data.links().length) throw new Refusal(409, 'This server already belongs to somebody. Ask them for a link.');
+    if (data.links().length) throw new Refusal(409, 'This server already has a manager. Ask for an access link.');
     data.addLink(hash, { id: newId(now), role: 'manager', name, createdAt: now, usedAt: now });
+    // Whoever comes to the shared server comes for this, so the code for golfers is there from the start.
+    if (data.hosted) renewCode(call);
   });
   return json({ key, role: 'manager', name }, 201);
 }
@@ -210,35 +202,56 @@ function sync({ request, data, now, url, link }) {
   const { gen, seq } = data.day(day), { course, rev } = data.course();
   const since = Number(asked.get('since') ?? NaN);
   const full = asked.get('gen') !== String(gen) || !(Number.isInteger(since) && since >= 0 && since <= seq);
-  const trackers = data.trackers();
   return {
     now, day, gen, seq, full,
     events: full || since < seq ? data.events(day, full ? 0 : since) : [],
     rev,
     course: asked.get('rev') === String(rev) ? null : course,
-    live: day === today ? liveOf(data, trackers, link.role === 'display') : {},
-    phones: day === today && link.role !== 'display' ? data.phones().map(({ id, group, at, point }) => ({ id, group, at, point })) : [],
-    trackers: link.role === 'display' ? [] : trackers.map(({ fix, job, ...info }) => info),
-    me: { role: link.role, name: link.name },
+    live: day === today ? liveOf(data, link.role === 'display') : {},
+    phones: link.role !== 'display' ? data.phones().map(({ id, number, name, group, joined, at, point, denied }) => ({ id, number, name, group, joined, at, point, ...(denied ? { denied } : {}) })) : [],
+    // The shop shows it as a picture to scan, and has to notice when somebody has made a new one.
+    ...(ROLES.shop.includes(link.role) ? readCode({ data }) : {}),
+    me: { role: link.role, name: link.name, hosted: data.hosted },
   };
 }
 
 /**
- * Where each group is by its tracker or by its phones, whichever spoke last. Golfers show their
- * position to the pro shop and not to the bar, so a television only gets the hole.
- * @param {Data} data @param {Tracker[]} trackers @param {boolean} isPublic
+ * Where each group is by its phones. Golfers show their position to the pro shop
+ * and not to the bar, so a television only gets the hole.
+ * @param {Data} data @param {boolean} isPublic
  */
-function liveOf(data, trackers, isPublic) {
+function liveOf(data, isPublic) {
   /** @type {Record<string, import('../core/types.d.ts').LiveFix>} */
   const live = Object.create(null);
-  for (const { group, fix } of [...data.parties(), ...trackers]) if (group && fix && fix.at >= (live[group]?.at ?? 0)) live[group] = isPublic && fix.phone ? { ...fix, point: undefined } : fix;
+  for (const { group, fix } of data.parties()) if (fix) live[group] = isPublic ? { ...fix, point: undefined } : fix;
   return live;
+}
+
+/**
+ * Answers when somebody has checked in, or after a while. `since` is what the last answer said. A question
+ * that stays open keeps a course on the shared server awake, and that is what costs there. So while nobody
+ * is out with a phone it is answered at once, and `pause` says when to ask again.
+ * @param {Call} call
+ */
+async function bell({ data, url, now }) {
+  if (url.searchParams.get('since') === String(data.rung)) {
+    if (data.hosted && !data.phones().length) return { rung: data.rung, pause: pauseAt(data, now) };
+    await data.listen(OPEN_FOR);
+  }
+  return { rung: data.rung };
+}
+
+/** Milliseconds: short while a pro shop is open, long at night. @param {Data} data @param {number} now */
+function pauseAt(data, now) {
+  const hour = Math.floor(minuteOfDay(now, data.course().course?.tz ?? 'UTC') / 60);
+  return hour >= 5 && hour < 20 ? 4000 : MINUTE;
 }
 
 /** @param {Call} call */
 async function postEvents(call) {
   const { data, now, link } = call;
   const body = await readBody(call), day = checkDay(body.day);
+  if (data.hosted && (day < addDays(todayAt(data, now), -HOSTED_BACK) || day > addDays(todayAt(data, now), HOSTED_AHEAD))) throw new Refusal(400, 'This day is too far away.');
   if (!Array.isArray(body.events) || body.events.length > EVENTS_PER_REQUEST) throw new Refusal(400, `Send a list of events, ${EVENTS_PER_REQUEST} at most.`);
   const sent = checked(() => body.events.map(checkForeignEvent)).map((/** @type {DayEvent} */ e) => {
     const { by, ...rest } = { ...e, at: Math.min(e.at, now) };
@@ -252,11 +265,11 @@ async function postEvents(call) {
     for (const e of sent) {
       if (fresh.has(e.id) || data.author(day, e.id) !== undefined) continue;
       if (link.role === 'marshal') {
-        if (!MARSHAL_MAY.test(e.type)) throw new Refusal(403, 'A marshal cannot change this. Ask the pro shop.');
+        if (!MARSHAL_MAY.test(e.type)) throw new Refusal(403, 'Marshals cannot change this. Contact the golf shop.');
         if (e.type === 'undo') {
           // What is new in this request is their own as well, and may come after its undo.
           const author = data.author(day, e.ref), own = author === link.id || (author === undefined && ids.has(e.ref));
-          if (!own) throw new Refusal(403, 'Only the pro shop can undo what somebody else wrote.');
+          if (!own) throw new Refusal(403, 'Only the golf shop can undo entries made by others.');
         }
       }
       fresh.set(e.id, e);
@@ -269,13 +282,13 @@ async function postEvents(call) {
   });
 }
 
-/** Add what a person wrote, and tell the trackers about it. @param {Data} data @param {string} day @param {DayEvent[]} events @param {string} link @param {number} now */
+/** Add what a person wrote, and tell the phones about it. @param {Data} data @param {string} day @param {DayEvent[]} events @param {string} link @param {number} now */
 function write(data, day, events, link, now) {
   const today = todayAt(data, now);
   // A phone that was off for days may bring names that should be gone by now.
   data.append(day, day < namesSince(data, today) ? eraseNames(events) : events, link);
-  // The log is only read again when it can change the number of groups or what a tracker does.
-  const tracked = new Set(day === today ? [...data.trackers(), ...data.parties()].map(t => t.group) : []);
+  // The log is only read again when it can change the number of groups or what a phone does.
+  const tracked = new Set(day === today ? data.parties().map(p => p.group) : []);
   if (events.every(e => /^(call|paths)/.test(e.type) || (e.type === 'seen' && !tracked.has(e.group)))) return;
   const state = logOf(data, day);
   data.append(day, [], null, Object.keys(state.groups).length);
@@ -288,11 +301,18 @@ async function putCourse(call) {
   const body = await readBody(call), course = checked(() => checkCourse(body.course));
   if (!Number.isInteger(body.rev)) throw new Refusal(400, 'Say which revision of the course was changed.');
   return data.transaction(() => {
-    if (body.rev !== data.course().rev) throw new Refusal(409, 'Somebody else changed the course at the same time. Look at their version and try again.');
+    if (body.rev !== data.course().rev) throw new Refusal(409, 'The course was changed by another user. Review the current version and try again.');
     const rev = data.saveCourse(course);
     beginDay(data, now);
     return { rev };
   });
+}
+
+/** Take a course off the shared server, with everything that is stored about it. @param {Call} call */
+async function eraseCourse({ erase }) {
+  if (!erase) throw new Refusal(409, 'This server belongs to the course. Delete it where it runs.');
+  await erase();
+  return { ok: true };
 }
 
 /** @param {Call} call */
@@ -324,24 +344,9 @@ function deleteLink({ data, id }) {
   data.transaction(() => {
     const links = data.links(), link = links.find(l => l.id === id);
     if (!link) throw new Refusal(404, 'This link was already deleted.');
-    if (link.role === 'manager' && links.filter(l => l.role === 'manager').length === 1) throw new Refusal(409, 'This is the last manager link. Make another one first.');
+    if (link.role === 'manager' && links.filter(l => l.role === 'manager').length === 1) throw new Refusal(409, 'This is the last manager link. Create another one first.');
     data.deleteLink(id);
   });
-  return { ok: true };
-}
-
-/** @param {Call} call */
-async function putTracker(call) {
-  const { data, now, id } = call;
-  if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new Refusal(400, 'A tracker id may have letters, digits, "-" and "_", 40 at most.');
-  const label = words((await readBody(call)).label, 40) || id;
-  data.transaction(() => data.saveTracker({ ...(data.tracker(id) ?? newTracker(data, id, now)), label }));
-  return { ok: true };
-}
-
-/** @param {Call} call */
-function deleteTracker({ data, id }) {
-  data.deleteTracker(id);
   return { ok: true };
 }
 
@@ -354,7 +359,7 @@ function backup({ data, now }) {
 
 /** @param {Call} call */
 async function restore(call) {
-  const { data, now } = call, text = await readSent(call, RESTORE);
+  const { data, now } = call, text = await readSent(call, data.hosted ? HOSTED_RESTORE : RESTORE);
   const { course, days, skipped: unreadable } = checked(() => readBackup(text));
   let skipped = unreadable;
   data.transaction(() => {
@@ -379,12 +384,12 @@ export const namesSince = (data, today) => addDays(today, -(data.course().course
 const ended = new WeakMap();
 
 /**
- * What a new day begins with: old names are erased, and the trackers go to the
- * groups that have them today. Runs with the first request of a day, and from a
+ * What a new day begins with: old names are erased, and the phones of yesterday go. Runs with the first request of a day, and from a
  * timer for the nights when nobody asks.
  * @param {Data} data @param {number} now
  */
 export function tidy(data, now) {
+  data.startedAt ||= now;
   // The position of a golfer goes with the round, also when their phone is off by then.
   if (now - (ended.get(data) ?? 0) > MINUTE) { ended.set(data, now); endRounds(data, now); }
   if (data.meta('tidied') !== todayAt(data, now)) data.transaction(() => beginDay(data, now));
@@ -397,38 +402,3 @@ function beginDay(data, now) {
   giveOut(data, logOf(data, today));
   data.setMeta('tidied', today);
 }
-
-// Trackers
-
-/**
- * Take what a tracker sent. The answer is 200 whatever happens: phones send
- * their positions in order and repeat one that was refused for ever.
- * @param {Request} request @param {URL} url @param {string} sent the secret in the address @param {Env} env
- */
-async function positions(request, url, sent, { data, now: clock }) {
-  const now = clock(), secret = data.meta('track');
-  if (secret === null || await hashOf(sent) !== await hashOf(String(secret))) throw new Refusal(404, 'There is nothing at this address.');
-  try {
-    const body = request.method === 'POST' ? await readText(request, BODY) : '';
-    const readings = readTracker({ method: request.method, query: url.searchParams, type: request.headers.get('content-type') ?? '', body }, now);
-    tidy(data, now);
-    data.transaction(() => readings.forEach(r => take(data, r, now)));
-  } catch (error) {
-    if (!(error instanceof Refusal)) console.error('A position was not used.', error);
-  }
-  return json([]);
-}
-
-/** @param {Data} data @param {Reading} r @param {number} now */
-function take(data, r, now) {
-  const known = data.tracker(r.device);
-  if (!known && data.trackers().length >= DEVICES) return;
-  const old = known ?? newTracker(data, r.device, now);
-  /** @type {Tracker} */
-  let next = { ...old, battery: r.battery ?? old.battery, charging: r.charging ?? old.charging };
-  if (old.job && r.point) next = moved(data, next, old.job, { at: Math.min(r.at, now), point: r.point, accuracy: r.accuracy }, now);
-  // Phones repeat themselves. A message with no news is worth one write a minute.
-  if (known && old.heardAt !== null && now - old.heardAt < MINUTE && JSON.stringify(next) === JSON.stringify(old)) return;
-  data.saveTracker({ ...next, heardAt: now });
-}
-
