@@ -120,21 +120,28 @@ test('on a phone the list lies over the map, follows a finger, and opens a group
   const page = await (await chrome.person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
   await page.goto(`${app.url}/#/map`);
   await page.locator('.map-sheet.ready').waitFor();
-  const top = () => page.locator('.map-sheet').evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42), still = () => page.waitForTimeout(500);
+  const top = () => page.locator('.map-sheet').evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m42);
+  /** Waits until the sheet has begun to move, when `moved` tells how to see that, and then until it rests. A slow browser needs much longer than the movement should take. */
+  const still = async (/** @type {(at: number) => boolean} */ moved = () => true) => {
+    for (let i = 0, rests = 0, before = NaN; i < 100 && rests < 3; i++) {
+      const at = await top();
+      rests = moved(at) && at === before ? rests + 1 : 0;
+      before = at;
+      await page.waitForTimeout(100);
+    }
+  };
   await still();
   const low = await top();
   await page.locator('[data-group]').first().click();
   await page.locator('.beside').getByRole('button', { name: 'Dispatch marshal' }).waitFor();
-  // A slow browser may need more than the half second before the sheet even starts to move.
-  for (let i = 0; i < 50 && await top() >= low; i++) await page.waitForTimeout(100);
-  await still();
+  await still(at => at < low);
   assert.ok(await top() < low, 'it has come up');
   assert.ok(await page.locator('.mark.picked').evaluate(m => m.getBoundingClientRect().bottom < /** @type {Element} */ (document.querySelector('.map-sheet')).getBoundingClientRect().top), 'the group can still be seen on the map');
   await page.mouse.move(60, await page.locator('.map-sheet').evaluate(e => e.getBoundingClientRect().top + 8));
   await page.mouse.down();
   await page.mouse.move(60, 780, { steps: 6 });
   await page.mouse.up();
-  await still();
+  await still(at => at === low);
   assert.equal(await top(), low);
   assert.deepEqual(chrome.errors, []);
 });
