@@ -125,6 +125,8 @@ test('on a phone the list lies over the map, follows a finger, and opens a group
   const low = await top();
   await page.locator('[data-group]').first().click();
   await page.locator('.beside').getByRole('button', { name: 'Dispatch marshal' }).waitFor();
+  // A slow browser may need more than the half second before the sheet even starts to move.
+  for (let i = 0; i < 50 && await top() >= low; i++) await page.waitForTimeout(100);
   await still();
   assert.ok(await top() < low, 'it has come up');
   assert.ok(await page.locator('.mark.picked').evaluate(m => m.getBoundingClientRect().bottom < /** @type {Element} */ (document.querySelector('.map-sheet')).getBoundingClientRect().top), 'the group can still be seen on the map');
