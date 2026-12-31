@@ -2,7 +2,7 @@
 // @ts-check
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { pointAlong, planAround } from '../../core/geo.js';
 import { fileOf, readIndex, readSite } from '../../core/library.js';
 import { NOON, openChrome, startApp, startServer, startShared } from './helpers.js';
@@ -15,13 +15,10 @@ let server;
 let chrome;
 before(async () => { [app, server, chrome] = await Promise.all([startApp(), startServer(), openChrome()]); });
 after(async () => { await chrome?.close(); await Promise.all([app?.stop(), server?.stop()]); });
+afterEach(() => assert.deepEqual(chrome.strangers.splice(0), [], 'nobody expected these requests'));
 
-/** A person without any other website: maps and photos from outside must not be needed. @param {import('playwright-core').BrowserContextOptions} [options] */
-async function person(options) {
-  const context = await chrome.person({ timezoneId: NOON, ...options });
-  await context.route(url => url.hostname !== 'localhost', route => route.abort());
-  return context;
-}
+/** A person at a course where it is about noon. @param {import('playwright-core').BrowserContextOptions} [options] */
+const person = options => chrome.person({ timezoneId: NOON, ...options });
 /** A place on a hole of a real course. @param {string} name @param {number} hole @param {number} part */
 async function onHole(name, hole, part) {
   const json = async (/** @type {string} */ f) => JSON.parse(await readFile(new URL(`../../courses/${f}`, import.meta.url), 'utf8'));
@@ -31,8 +28,8 @@ async function onHole(name, hole, part) {
   const [longitude, latitude] = plan.lonLat(pointAlong(line.map(plan.xy), part).point);
   return { latitude, longitude, accuracy: 6 };
 }
-/** Everything but the requests that were refused on purpose, and the service that has no icon. */
-const realErrors = () => chrome.errors.filter(e => !/^404 https:\/\/favicon\.vemetric\.com|ERR_FAILED|ERR_INTERNET_DISCONNECTED|Cross-Origin Request Blocked/.test(e));
+/** Everything but the requests that were refused on purpose. */
+const realErrors = () => chrome.errors.filter(e => !/ERR_FAILED|ERR_INTERNET_DISCONNECTED|Cross-Origin Request Blocked|^Fetch API cannot load https:/.test(e));
 
 /** From the name of a course to the tee sheet. @param {import('playwright-core').Page} page @param {string} name */
 async function setUp(page, name) {
@@ -79,7 +76,7 @@ test('a course finds itself, imports its tee sheet, and is still there the next 
 });
 
 test('the logo comes from the website of the course, and colors the sidebar', async () => {
-  const context = await chrome.person();
+  const context = await chrome.person({ serviceWorkers: 'block' }); // Safari hides from the test what goes through one
   // A blue square with a white ring stands for the logo. No request leaves this computer.
   const logo = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#12457a"/><circle cx="100" cy="100" r="60" fill="none" stroke="#fff" stroke-width="16"/></svg>';
   const page = await context.newPage();
@@ -92,7 +89,7 @@ test('the logo comes from the website of the course, and colors the sidebar', as
     asked.push(url.hostname);
     if (url.hostname === 'r.jina.ai') return new Promise(r => { setTimeout(r, slow); }).then(() => route.fulfill({ headers, contentType: 'text/html', body: '<link rel="apple-touch-icon" href="/touch.png">' }));
     if (url.hostname === 'images.weserv.nl') return route.fulfill({ headers, contentType: 'image/png', body: Buffer.from(png, 'base64') });
-    return url.hostname === 'favicon.vemetric.com' ? route.fulfill({ status: 404, headers, body: '{}' }) : route.abort();
+    return url.hostname === 'favicon.vemetric.com' ? route.fulfill({ status: 404, headers, body: '{}' }) : route.fallback();
   });
   await page.goto(`${app.url}/#/start`);
   await page.getByLabel('Search for a course by name or town').fill('torrey pines south');
@@ -128,6 +125,40 @@ test('the logo comes from the website of the course, and colors the sidebar', as
   await page.locator('.rail .course img').waitFor();
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.locator('.rail .course img').waitFor({ state: 'detached' });
+});
+
+test('a logo service that fails stops nobody, and is left alone for a while', async () => {
+  const headers = { 'access-control-allow-origin': '*' };
+  /** @typedef {import('playwright-core').Route} Route */
+  const ways = /** @type {[string, (route: Route) => unknown, boolean][]} */ ([
+    ...[401, 429, 500].map(status => [`${status}`, (/** @type {Route} */ route) => route.fulfill({ status, headers, body: 'no' }), true]),
+    ['no answer', () => {}, true],
+    ['blocked', (/** @type {Route} */ route) => route.abort('blockedbyclient'), true],
+    ['nonsense', (/** @type {Route} */ route) => route.fulfill({ headers, contentType: 'text/html', body: '\u0000}{ <<< 42' }), false],
+  ]);
+  for (const [way, answer, fails] of ways) {
+    const context = await chrome.person({ serviceWorkers: 'block' }), page = await context.newPage();
+    /** @type {string[]} */
+    const asked = [];
+    await context.route(/^https:\/\/(r\.jina\.ai|favicon\.vemetric\.com|images\.weserv\.nl)\//, route => { asked.push(new URL(route.request().url()).hostname); return answer(route); });
+    await page.goto(`${app.url}/#/start`);
+    await page.getByLabel('Search for a course by name or town').fill('torrey pines south');
+    await page.locator('.start-places button').first().click();
+    await page.getByRole('heading', { name: 'Confirm scorecard' }).waitFor();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    // The search that nobody asked for says nothing about its trouble.
+    await page.getByText(fails ? 'We read the logo and color from your website.' : 'No logo found.').waitFor({ timeout: 20_000 });
+    assert.equal((await page.locator('.start-main .error, [role=alert]').allInnerTexts()).join('').trim(), '', way);
+    const before = asked.length;
+    await page.getByRole('button', { name: 'Find logo' }).click();
+    await page.getByText(fails ? 'The logo search is not available right now.' : 'No logo found.').waitFor();
+    if (fails) assert.equal(asked.length, before, `${way}: nobody is asked again`);
+    assert.equal(asked.filter(h => h === 'favicon.vemetric.com').length, 1, way);
+    await page.getByRole('button', { name: 'Save and continue' }).click();
+    await page.getByText('is ready.').waitFor();
+    assert.deepEqual(realErrors(), [], way);
+    await context.close();
+  }
 });
 
 test('the app opens and keeps working without any connection', async () => {

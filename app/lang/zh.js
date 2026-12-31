@@ -228,6 +228,7 @@ export default {
   'Looking for your logo on {site}.': '正在 {site} 上找球场标志。',
   'We read the logo and color from your website. You can also upload a file.': '标志和颜色取自您的网站，您也可以上传文件。',
   'Only a small icon was found on {site}. Upload a logo file for better quality.': '在 {site} 上只找到一个小图标。上传标志文件可获得更好的效果。',
+  'The logo search is not available right now. Try again in a few minutes, or upload a file.': '目前无法搜索徽标。请几分钟后重试，或上传文件。',
   'No logo found. Check the address or upload a file.': '未找到标志。请检查网址或上传文件。',
   'Preview of your branding': '品牌效果预览',
   'Course website': '球场网站',

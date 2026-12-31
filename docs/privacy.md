@@ -28,7 +28,7 @@ There is no advertising, no visitor analytics and no user account.
 * The app contacts outside services only for the following, and only when you use the feature:
   * **Course shapes**: a public OpenStreetMap server. It receives which course you selected.
   * **Aerial imagery**: the US Geological Survey. It receives which area is shown.
-  * **Your logo**: three free services read your course website: `favicon.vemetric.com`, `r.jina.ai` and `images.weserv.nl`. They receive the address of that website. The app contacts them when you select your course during setup, or press **Find logo**. The logo is then stored with your course and not loaded again.
+  * **Your logo**: three free services read your course website: `favicon.vemetric.com`, `r.jina.ai` and `images.weserv.nl`. They receive the address of that website. The app contacts them when you select your course during setup, or press **Find logo**. The logo is then stored with your course and not loaded again. If a service fails, the app continues without it and leaves it alone for five minutes.
   * **A course that is not in the library**: the search service Photon by Komoot, when you press **Search online**. It receives the text you entered.
   * **The server you connected**, or the shared server after you have pressed **Go online and create the check-in code**. That button copies the course and all of its daily records to the shared server.
 * The course library used during setup is part of the app. What you enter there is not sent anywhere unless you press **Search online**.

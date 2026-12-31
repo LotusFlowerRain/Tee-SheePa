@@ -234,6 +234,7 @@ export default {
   'Looking for your logo on {site}.': 'Buscando su logo en {site}.',
   'We read the logo and color from your website. You can also upload a file.': 'Leemos el logo y el color de su sitio web. También puede subir un archivo.',
   'Only a small icon was found on {site}. Upload a logo file for better quality.': 'En {site} solo se encontró un icono pequeño. Suba un archivo del logo para obtener mejor calidad.',
+  'The logo search is not available right now. Try again in a few minutes, or upload a file.': 'La búsqueda del logotipo no está disponible en este momento. Inténtelo de nuevo en unos minutos o suba un archivo.',
   'No logo found. Check the address or upload a file.': 'No se encontró ningún logo. Revise la dirección o suba un archivo.',
   'Preview of your branding': 'Vista previa de su marca',
   'Course website': 'Sitio web del campo',

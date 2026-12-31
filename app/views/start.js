@@ -353,7 +353,7 @@ async function addLogo({ store }, name, { logo, color }, site) {
   toast(t('Your logo was found on {site}.', { site }), () => { if (store.course) void store.saveCourse({ ...store.course, brand: before ?? BRAND }); });
 }
 
-/** @param {{app: AppControl, store: Store, draft: Draft, change: (p: Partial<Draft>) => void, search: import('./brand.js').Search, look: (site: string, name: string) => void, keep: () => void, later: () => Promise<import('../logo.js').FoundLogo[]>|null, back: () => void}} p */
+/** @param {{app: AppControl, store: Store, draft: Draft, change: (p: Partial<Draft>) => void, search: import('./brand.js').Search, look: (site: string, name: string, byHand?: boolean) => void, keep: () => void, later: () => Promise<import('../logo.js').FoundLogo[]>|null, back: () => void}} p */
 function PaceStep({ app, store, draft, change, search, look, keep, later, back }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
