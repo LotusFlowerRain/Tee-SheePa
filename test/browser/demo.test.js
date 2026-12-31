@@ -1,7 +1,7 @@
 // The demo, the way a visitor meets it.
 // @ts-check
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { openChrome, startApp } from './helpers.js';
 
 /** @type {Awaited<ReturnType<typeof startApp>>} */
@@ -10,6 +10,7 @@ let app;
 let chrome;
 before(async () => { [app, chrome] = await Promise.all([startApp(), openChrome()]); });
 after(async () => { await chrome?.close(); await app?.stop(); });
+afterEach(() => assert.deepEqual(chrome.strangers.splice(0), [], 'nobody expected these requests'));
 
 test('the board says who holds everybody up, and a visit clears the line', async () => {
   const page = await (await chrome.person()).newPage();

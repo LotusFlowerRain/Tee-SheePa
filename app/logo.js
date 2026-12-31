@@ -15,12 +15,37 @@ const ICONS = 'https://favicon.vemetric.com/';
 const PAGES = 'https://r.jina.ai/';
 /** Open source, https://images.weserv.nl */
 const PICTURES = 'https://images.weserv.nl/';
-/** Milliseconds to wait for the page and for a picture. */
-const PAGE_WAIT = 20_000, PICTURE_WAIT = 10_000;
+/** Milliseconds to wait for the page and for a picture. Twelve websites of real courses answered within 0.5 to 2.6 seconds. */
+const PAGE_WAIT = 12_000, PICTURE_WAIT = 10_000;
+/** Milliseconds in which a service that has failed is left alone. */
+const REST = 5 * 60_000;
 /** Pixels of a side. */
 const SIZE = 256, SMALLEST = 48;
 /** The most logos to choose from. */
 const MOST = 4;
+
+/** Until when a service is left alone. @type {Map<string, number>} */
+const resting = new Map();
+const rests = (/** @type {string} */ service) => (resting.get(service) ?? 0) > Date.now();
+/** Whether "nothing found" says something about the services and not about the website. */
+export const logosUnavailable = () => rests(PAGES) || rests(PICTURES);
+
+/**
+ * An answer of a service, null when there is none. These services are free and
+ * owe us nothing: one that refuses, fails or takes too long is not asked again for a while.
+ * @template T @param {string} service @param {string} address @param {(res: Response) => Promise<T>} read @param {number} wait @param {AbortSignal} stop @param {Record<string, string>} [headers]
+ * @returns {Promise<T|null>}
+ */
+async function ask(service, address, read, wait, stop, headers) {
+  if (rests(service)) return null;
+  try {
+    const res = await fetch(address, { headers, signal: AbortSignal.any([stop, AbortSignal.timeout(wait)]) });
+    if (res.ok) return await read(res);
+    if (res.status < 500 && ![401, 403, 429].includes(res.status)) return null; // it works, and has nothing for this website
+  } catch { if (stop.aborted || !navigator.onLine) return null; } // not the fault of the service
+  resting.set(service, Date.now() + REST);
+  return null;
+}
 
 /** A picture with what is needed to choose between several. @typedef {FoundLogo & {score: number, small: number[]}} Tile */
 
@@ -43,35 +68,32 @@ const NOBODYS = /w-logo-blue|wp-includes|parastorage|squarespace\.com\/universal
 /** @param {string} site @param {AbortSignal} stop @returns {Promise<Tile[]>} */
 async function fromIcons(site, stop) {
   const address = `${ICONS}${new URL(site).hostname}?size=256&format=png&default=none`;
-  const wait = AbortSignal.any([stop, AbortSignal.timeout(PAGE_WAIT)]);
-  const known = await fetch(`${address}&response=json`, { signal: wait }).then(res => (res.ok ? res.json() : null), () => null);
+  const known = await ask(ICONS, `${address}&response=json`, res => res.json(), PAGE_WAIT, stop);
   if (!known || NOBODYS.test(String(known.sourceUrl))) return [];
-  const tile = await look(address, stop);
+  const tile = await look(ICONS, address, stop);
   // A picture from the page is better when both are there.
   return tile ? [{ ...tile, score: tile.score - 12 }] : [];
 }
 
 /** @param {string} site @param {string} name @param {AbortSignal} stop @returns {Promise<Tile[]>} */
 async function fromPage(site, name, stop) {
-  const wait = AbortSignal.any([stop, AbortSignal.timeout(PAGE_WAIT)]);
-  const page = await fetch(PAGES + site, { headers: { 'x-return-format': 'html' }, signal: wait }).then(res => (res.ok ? res.text() : ''), () => '');
+  const page = await ask(PAGES, PAGES + site, res => res.text(), PAGE_WAIT, stop, { 'x-return-format': 'html' });
   const links = page ? logosIn(page, site, name) : [];
   const tiles = await Promise.all(links.map(async ({ url, own }) => {
-    const tile = await look(`${PICTURES}?${new URLSearchParams({ url, w: '512', h: '512', fit: 'inside', output: 'png' })}&we`, stop);
+    const tile = await look(PICTURES, `${PICTURES}?${new URLSearchParams({ url, w: '512', h: '512', fit: 'inside', output: 'png' })}&we`, stop);
     return tile && { ...tile, own };
   }));
   const good = tiles.filter(tile => tile !== null);
   return good.some(tile => tile.own) ? good.filter(tile => tile.own) : good.slice(0, 1);
 }
 
-/** @param {string} address @param {AbortSignal} stop @returns {Promise<Tile|null>} */
-async function look(address, stop) {
+/** @param {string} service @param {string} address @param {AbortSignal} stop @returns {Promise<Tile|null>} */
+async function look(service, address, stop) {
+  const file = await ask(service, address, res => res.blob(), PICTURE_WAIT, stop);
   try {
-    const res = await fetch(address, { signal: AbortSignal.any([stop, AbortSignal.timeout(PICTURE_WAIT)]) });
-    if (!res.ok) return null;
-    const picture = await createImageBitmap(await res.blob());
-    return makeTile(picture, picture.width, picture.height);
-  } catch { return null; } // no picture, or not in time
+    const picture = file && await createImageBitmap(file);
+    return picture && makeTile(picture, picture.width, picture.height);
+  } catch { return null; } // no picture
 }
 
 /** A logo from a file. Throws a sentence. @param {Blob} file @returns {Promise<FoundLogo>} */
