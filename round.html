@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Your round</title>
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- The address of the shared server, see app/host.js. The same line is in index.html. -->
+  <meta name="tee-sheepa-host" content="">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#14322a">
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
@@ -19,6 +21,7 @@
   <link rel="modulepreload" href="app/vendor/preact.js">
   <link rel="modulepreload" href="app/vendor/hooks.js">
   <link rel="modulepreload" href="app/vendor/htm.js">
+  <link rel="modulepreload" href="app/host.js">
   <link rel="modulepreload" href="app/walk.js">
   <link rel="modulepreload" href="core/geo.js">
   <link rel="modulepreload" href="core/locate.js">

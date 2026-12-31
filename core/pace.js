@@ -35,7 +35,7 @@ const FIELD_MINUTES = 40, FIELD_GROUPS = 5;
 /** Minutes an unseen group has to lose on a hole to count as standing in a line. */
 const IN_LINE = 1;
 
-/** Minutes without news after which a tracker is not "live" and a sighting is only a guess. */
+/** Minutes without news after which a phone is not "live" and a sighting is only a guess. */
 export const LIVE_FOR = 5;
 export const SEEN_FOR = 20;
 
@@ -149,7 +149,7 @@ function lineUp(course, day, live, clock, now) {
  * The state of the whole course at a moment.
  * @param {Course} course
  * @param {Day} day
- * @param {Record<string, LiveFix>} live  latest tracker reading per group
+ * @param {Record<string, LiveFix>} live  latest position per group
  * @param {number} now
  * @returns {Board}
  */
@@ -224,7 +224,7 @@ function viewOf(course, g, r, tracks, fix, clock, t, now, runnerOf) {
   const v = {
     id: g.id, group: g, state: 'noshow', path: r?.path ?? pathOf(course, g.route, g.from),
     startAt: g.tee, finishAt: g.tee, pos: 0, hole: null, trust: 'guess', seenAgo: null,
-    phone: false, due: 0, over: 0, own: 0, held: 0, speed: 1, times: [], onHole: 0,
+    due: 0, over: 0, own: 0, held: 0, speed: 1, times: [], onHole: 0,
     ahead: null, gapAhead: null, open: [], stuck: false, heldBy: null, doubt: null,
   };
   const track = tracks.get(g.id);
@@ -285,9 +285,8 @@ function viewOf(course, g, r, tracks, fix, clock, t, now, runnerOf) {
   const lastAt = Math.max(fix?.at ?? 0, lastSeen?.at ?? 0, g.startedAt ?? 0);
   if (lastAt) {
     v.seenAgo = Math.max(0, (now - lastAt) / MINUTE);
-    const byTracker = fix ? fix.at >= lastAt : (lastSeen?.src === 'tracker' || lastSeen?.src === 'phone') && lastSeen.at >= lastAt;
-    v.phone = byTracker && (fix && fix.at >= lastAt ? fix.phone === true : lastSeen?.src === 'phone');
-    v.trust = byTracker && v.seenAgo <= LIVE_FOR ? 'live' : v.seenAgo <= SEEN_FOR ? 'seen' : 'guess';
+    const byPhone = fix ? fix.at >= lastAt : lastSeen?.src === 'phone' && lastSeen.at >= lastAt;
+    v.trust = byPhone && v.seenAgo <= LIVE_FOR ? 'live' : v.seenAgo <= SEEN_FOR ? 'seen' : 'guess';
   }
 
   const front = track.front[step];

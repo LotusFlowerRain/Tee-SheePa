@@ -30,7 +30,7 @@ import { t } from '../lang.js';
 /** @type {Promise<Db>|undefined} */
 let opened;
 /** One database for the whole window. Never fails: see `problem`. @returns {Promise<Db>} */
-export const openDb = () => opened ??= connect().then(diskDb, () => memoryDb(t('This browser does not let the page save anything, perhaps because the window is private. Everything entered here is gone when you close it.')));
+export const openDb = () => opened ??= connect().then(diskDb, () => memoryDb(t('This browser is not saving data, possibly because it is a private window. Entries will be lost when you close it.')));
 
 /** @returns {Promise<IDBDatabase>} */
 function connect() {

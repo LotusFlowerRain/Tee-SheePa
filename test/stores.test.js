@@ -161,7 +161,7 @@ test('a full disk is said in a sentence, and the entries are saved once there is
   store.record(booking('a'));
   await settle();
   assert.equal(store.health.state, 'problem');
-  assert.match(store.health.text, /disk of this computer is full/);
+  assert.match(store.health.text, /disk is full/);
   assert.equal(store.events.length, 1, 'still on the screen');
   assert.equal((await store.backup()).days[DAY].length, 1, 'and in the backup');
   hide(false); // looking at the window again reads the disk, which must not take the entry away
@@ -187,7 +187,7 @@ test('storage that goes away while the window is open is said, and nothing crash
 
 test('without a database the app works and says that nothing is kept', async () => {
   const db = await openDb(); // Node has no IndexedDB, like a browser that blocks it
-  assert.match(db.problem, /gone when you close it/);
+  assert.match(db.problem, /lost when you close it/);
   await db.set('course', course);
   const store = await local(db);
   store.record(booking('a'));
@@ -368,7 +368,7 @@ function fakeServer() {
           const full = since === null || Number(searchParams.get('gen')) !== server.gen || Number(since) > log.length;
           return json({
             now: server.now(), day, gen: server.gen, seq: log.length, full, events: full ? log : log.slice(Number(since)),
-            rev: server.rev, course: Number(searchParams.get('rev')) === server.rev ? null : server.course, live: {}, trackers: [], me,
+            rev: server.rev, course: Number(searchParams.get('rev')) === server.rev ? null : server.course, live: {}, phones: [], me,
           });
         }
         case 'POST /api/events': {
@@ -402,7 +402,7 @@ test('two phones see what the other one records', async () => {
   assert.deepEqual([sam.role, sam.me, sam.course?.name, sam.day], ['marshal', 'Sam', 'Test Links', DAY]);
   boss.record(booking('a'));
   assert.equal(boss.events.length, 1, 'on the screen at once');
-  assert.deepEqual([boss.health.state, boss.health.text], ['waiting', '1 entry is waiting to be sent.']);
+  assert.deepEqual([boss.health.state, boss.health.text], ['waiting', '1 entry is pending sync.']);
   await pass(1);
   assert.equal(boss.health.state, 'ok');
   await pass(15);
@@ -433,7 +433,7 @@ test('without a signal the entries wait, survive a restart, and arrive once', as
   phone.record(seen('a'));
   await pass(10);
   assert.equal(phone.health.state, 'waiting');
-  assert.match(phone.health.text, /^No connection. 2 entries are waiting to be sent. Last news at 0?8:00/);
+  assert.match(phone.health.text, /^No connection. 2 entries are pending sync. Last update at 0?8:00/);
   phone.close();
 
   const again = await remote('sam', db);
@@ -508,7 +508,7 @@ test('one refused entry does not hold up the others, and the person hears about 
   assert.deepEqual(server.log[DAY].map(e => e.i), [1, 2, 4]);
   assert.equal(phone.events.length, 3, 'the screen shows what counts');
   assert.deepEqual(phone.refused.map(r => r.why), ['There is no such hole.', 'A marshal cannot change this.']);
-  assert.deepEqual(phone.health, { state: 'problem', text: '2 entries were not accepted. The last one: A marshal cannot change this.' });
+  assert.deepEqual(phone.health, { state: 'problem', text: '2 entries were rejected. Most recent: A marshal cannot change this.' });
   const { posts } = server;
   await pass(30);
   assert.equal(server.posts, posts, 'not sent again');
@@ -529,7 +529,7 @@ test('a server in trouble keeps the entries waiting and the board going', async 
   server.add(DAY, [{ id: 'b1', at: at(7), ...booking('a') }], 'Alex');
   await pass(1);
   assert.equal(phone.events.length, 2);
-  assert.match(phone.health.text, /could not do this. 1 entry is waiting/);
+  assert.match(phone.health.text, /could not do this. 1 entry is pending/);
   server.broken = false;
   await pass(3);
   assert.equal(phone.health.state, 'ok');
@@ -541,7 +541,7 @@ test('an expired link is said in words and the entries wait for a new link', asy
   delete server.keys.sam;
   phone.record(seen('a'));
   await pass(1);
-  assert.deepEqual(phone.health, { state: 'problem', text: 'This link no longer works. Ask the manager for a new one. 1 entry is waiting to be sent.' });
+  assert.deepEqual(phone.health, { state: 'problem', text: 'This link is no longer valid. Ask your manager for a new one. 1 entry is pending sync.' });
   assert.equal(await db.get('serverDay'), undefined, 'names do not stay on the phone');
   phone.close();
   server.keys.sam2 = { role: 'marshal', name: 'Sam' };
@@ -733,15 +733,14 @@ test('a course that somebody else changed first is not overwritten', async () =>
   await boss.saveCourse({ ...course, name: 'Mine' });
   assert.deepEqual([server.course.name, server.rev], ['Mine', 3]);
   server.offline = true;
-  await assert.rejects(boss.saveCourse(course), /no connection/);
+  await assert.rejects(boss.saveCourse(course), /cannot be reached/);
   assert.equal(boss.course?.name, 'Mine');
 });
 
-test('links and the tracker address are complete addresses', async () => {
+test('links are complete addresses', async () => {
   fakeServer();
   const boss = await remote('boss');
   assert.equal((await boss.addLink('marshal', 'Sam')).url, 'https://golf.example/#k=fresh');
-  assert.equal(await boss.trackAddress(), 'https://golf.example/track/secret');
 });
 
 // Which one to open
@@ -807,12 +806,12 @@ test('a link that never worked does not hide the course in this browser', async 
 
 test('connecting to a wrong address or with a wrong key says why and changes nothing', async () => {
   const server = fakeServer();
-  await assert.rejects(connect('http://', 'x', storage), /not an address/);
-  await assert.rejects(connect('https://club.example', '', storage), /whole link/);
-  await assert.rejects(connect('club.example/', 'nobody', storage), /no longer works/);
+  await assert.rejects(connect('http://', 'x', storage), /valid address/);
+  await assert.rejects(connect('https://club.example', '', storage), /complete link/);
+  await assert.rejects(connect('club.example/', 'nobody', storage), /no longer valid/);
   assert.deepEqual(server.requests, ['GET https://club.example/api/sync']);
   server.offline = true;
-  await assert.rejects(connect('', 'boss', storage), /no connection/);
+  await assert.rejects(connect('', 'boss', storage), /cannot be reached/);
   assert.equal(saved(), null);
 });
 

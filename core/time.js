@@ -4,6 +4,7 @@
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
+export const DAY = 24 * HOUR;
 
 /** Milliseconds for which play was stopped between two moments. @param {{from: number, to: number|null}[]} holds @param {number} from @param {number} to */
 export const stoppedBetween = (holds, from, to) => holds.reduce((sum, h) => sum + Math.max(0, Math.min(to, h.to ?? to) - Math.max(from, h.from)), 0);

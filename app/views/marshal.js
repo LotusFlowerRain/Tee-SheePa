@@ -1,11 +1,12 @@
 // For the person in the cart, on a phone in the sun: where to go, what to say,
-// and one tap for every group they pass.
+// and one tap for every group they pass. On a phone the first thing fills the screen, and the second is below it.
 // @ts-check
 import { isMapped } from '../../core/course.js';
 import { nearestHole } from '../../core/geo.js';
 import { flow, listed, said, t } from '../lang.js';
-import { Chip, Icon, cx, html, toast, useEffect, useLayoutEffect, useRef, useState } from '../ui.js';
-import { advice, afterVisit, callFacts, callTitle, cartText, nameOf, onTheWay, party, signed, stateOf } from '../words.js';
+import { Chip, DESK, Icon, Logo, cx, html, toast, useEffect, useLayoutEffect, useMedia, useNextFocus, useRef, useState } from '../ui.js';
+import { advice, afterVisit, callFacts, callTitle, cartText, nameOf, onTheWay, party, signed, span, stateOf } from '../words.js';
+import { CalmHero, Hero, OtherCalls, calmFact, useTop, wayTo } from './hero.js';
 import { VisitMenu } from './live.js';
 
 /** @typedef {import('../../core/types.d.ts').GroupView} GroupView */
@@ -31,18 +32,19 @@ export function MarshalView(p) {
   useEffect(() => { if (!store.isToday) void store.openDay(store.today); }, []);
   const calls = board.hold ? [] : board.calls.filter(c => c.stage !== 'snoozed');
   const top = useSteady(calls.filter(c => c.stage === 'new').map(c => ({ key: c.group, text: t('Hole {hole}: {what}', { hole: course.holes[c.hole].label, what: callTitle(c, board) }) })));
+  const desk = useMedia(DESK);
   return html`
     <div class="marshal">
-      <section ref=${top} class="panel" aria-labelledby="go-title"><div class="panel-head"><h2 id="go-title">${t('Where to go')}</h2></div>
-        ${board.hold ? html`<div class="marshal-go"><div class="spot warn"><${Icon} name="stop" size=${20} /></div><div><h3>${t('Play is stopped')}</h3><p class="muted">${said(board.hold.reason) || t('Wait until play goes on.')}</p></div></div>`
+      ${!desk ? html`<div ref=${top}><${GoFirst} ...${p} calls=${calls} hole=${hole} onHole=${go} /></div>` : html`<section ref=${top} class="panel" aria-labelledby="go-title"><div class="panel-head"><h2 id="go-title">${t('Pace alerts')}</h2></div>
+        ${board.hold ? html`<div class="marshal-go"><div class="spot warn"><${Icon} name="stop" size=${20} /></div><div><h3>${t('Play is suspended')}</h3><p class="muted">${said(board.hold.reason) || t('Wait for play to resume.')}</p></div></div>`
           : calls.length ? calls.map(c => html`<${GoCard} key=${c.group} call=${c} ...${p} onHole=${go} />`)
-          : html`<div class="marshal-go"><div class="spot ok"><${Icon} name="check" size=${20} /></div><div><h3>${t('Nobody needs a visit')}</h3><p class="muted">${t('Ride your round and note the groups you pass.')}</p></div></div>`}
-      </section>
+          : html`<div class="marshal-go"><div class="spot ok"><${Icon} name="check" size=${20} /></div><div><h3>${t('No action needed')}</h3><p class="muted">${t('Continue your route and record each group you pass.')}</p></div></div>`}
+      </section>`}
       <section class="panel" aria-labelledby="here-title">
-        <div class="stepper"><button class="btn icon" type="button" aria-label=${t('The hole before')} onClick=${() => go(hole - 1)}><${Icon} name="left" size=${20} /></button>
-          <div><h2 id="here-title">${t('I am at hole {hole}', { hole: course.holes[hole].label })}</h2><p class="muted small">${t('Par {par}, goal {m} min', { par: course.holes[hole].par, m: Math.round(course.holes[hole].mins) })}</p></div>
-          <button class="btn icon" type="button" aria-label=${t('The hole after')} onClick=${() => go(hole + 1)}><${Icon} name="right" size=${20} /></button></div>
-        ${isMapped(course) && html`<div class="find-me"><button class="btn small quiet" type="button" onClick=${() => findMe(course, go)}><${Icon} name="locate" size=${17} />${t('Find my hole')}</button></div>`}
+        <div class="stepper"><button class="btn icon" type="button" aria-label=${t('Previous hole')} onClick=${() => go(hole - 1)}><${Icon} name="left" size=${20} /></button>
+          <div><h2 id="here-title">${t('I am at hole {hole}', { hole: course.holes[hole].label })}</h2><p class="muted small">${t('Par {par}, time par {m} min', { par: course.holes[hole].par, m: Math.round(course.holes[hole].mins) })}</p></div>
+          <button class="btn icon" type="button" aria-label=${t('Next hole')} onClick=${() => go(hole + 1)}><${Icon} name="right" size=${20} /></button></div>
+        ${isMapped(course) && html`<div class="find-me"><button class="btn small quiet" type="button" onClick=${() => findMe(course, go)}><${Icon} name="locate" size=${17} />${t('Locate me')}</button></div>`}
         <${Passing} key=${hole} ...${p} hole=${hole} />
       </section>
     </div>`;
@@ -66,6 +68,23 @@ function useSteady(calls) {
   return top;
 }
 
+/** Where to go now, how far it is, and one button for a thumb in a glove. What to say is wanted on arrival. @param {ViewProps & {calls: import('../../core/types.d.ts').Call[], hole: number, onHole: (h: number) => void}} p */
+function GoFirst({ calls, board, course, store, act, onPick, onHole, hole, readOnly }) {
+  const { top, others, bring } = useTop(calls), v = top && board.byId[top.group], isNew = top?.stage === 'new';
+  const [box, press] = useNextFocus(`${top?.group} ${top?.stage}`);
+  return html`<section class="calls" aria-labelledby="go-title"><h2 id="go-title" class="sr">${t('Pace alerts')}</h2>
+    ${board.hold ? html`<${CalmHero} tone="warn" big=${html`<span class="hero-sign"><${Icon} name="stop" size=${64} /></span><p class="hero-hole"><small>${t('Suspended for')}</small><b class="long">${span((board.now - board.hold.from) / 60000)}</b></p>`} title=${t('Play is suspended')} text=${said(board.hold.reason) || t('Wait for play to resume.')} />`
+      : top && v ? html`<${Hero} call=${top} board=${board} course=${course} live=${store.live} title=${nameOf(v)} far=${wayTo(v, course, store.live, hole)} onPick=${onPick} onHole=${onHole} doing=${box}
+          actions=${!readOnly && top.stage !== 'visited' && html`${isNew ? html`<button class="btn main" type="button" onClick=${() => { press(); bring(v.id); act.send(v); }}>${t('Respond')}</button>` : html`<${VisitMenu} v=${v} act=${act} main />`}
+            <div class="hero-less">${isNew && html`<${VisitMenu} v=${v} act=${act} quiet />`}</div>`}>
+          ${!isNew && html`<p class="strong">${top.stage === 'sent' ? onTheWay(top, board) : afterVisit(top, board)}</p>`}
+          ${top.stage !== 'sent' && html`<p>${flow(callFacts(top, board, course))}</p>`}
+          ${top.stage !== 'visited' && html`<details class="hero-talk" key=${top.stage} open=${!isNew}><summary>${t('Suggested approach')}<${Icon} name="down" size=${18} /></summary><p>${top.kind === 'slow' ? advice(top.visits) : t('Ask the group on the green to wave up the group behind.')}</p></details>`}<//>`
+      : html`<${CalmHero} big=${html`<${Logo} size=${84} />`} title=${t('No action needed')} text=${board.onCourse ? calmFact(board, course) : t('Continue your route and record each group you pass.')} />`}
+    <${OtherCalls} calls=${others} board=${board} course=${course} bring=${bring} />
+  </section>`;
+}
+
 /** @param {ViewProps & {call: import('../../core/types.d.ts').Call, onHole: (h: number) => void}} p */
 function GoCard({ call, board, course, act, onPick, onHole, readOnly }) {
   const v = board.byId[call.group], busy = call.stage !== 'new';
@@ -74,8 +93,8 @@ function GoCard({ call, board, course, act, onPick, onHole, readOnly }) {
     <div><h3><button type="button" class="link" onClick=${() => onPick(v.id)}>${nameOf(v)}</button></h3><p class="strong">${party(v)}</p>
       ${busy && html`<p class="note row done-note"><${Icon} name="marshal" size=${17} />${call.stage === 'sent' ? onTheWay(call, board) : afterVisit(call, board)}</p>`}
       <p>${flow(callFacts(call, board, course))}</p>
-      ${call.stage !== 'visited' && html`<p class="note small">${call.kind === 'slow' ? advice(call.visits) : t('Ask the group on the green to wave the next one up.')}</p>`}
-      ${!readOnly && call.stage !== 'visited' && html`<div class="row">${call.stage === 'new' && html`<button class="btn main" type="button" onClick=${() => act.send(v)}>${t('On my way')}</button>`}<${VisitMenu} v=${v} act=${act} main=${call.stage === 'sent'} /></div>`}
+      ${call.stage !== 'visited' && html`<p class="note small">${call.kind === 'slow' ? advice(call.visits) : t('Ask the group on the green to wave up the group behind.')}</p>`}
+      ${!readOnly && call.stage !== 'visited' && html`<div class="row">${call.stage === 'new' && html`<button class="btn main" type="button" onClick=${() => act.send(v)}>${t('Respond')}</button>`}<${VisitMenu} v=${v} act=${act} main=${call.stage === 'sent'} /></div>`}
     </div></article>`;
 }
 
@@ -96,18 +115,18 @@ function Passing({ board, act, onPick, hole, readOnly }) {
     ${list.length ? html`<ul class="passing">${list.map(v => {
       const i = stepOf(v, hole), { tone, text } = stateOf(v, board);
       return html`<li key=${v.id}>
-        <button type="button" class="link who" onClick=${() => onPick(v.id)}><b>${nameOf(v)}</b><small>${listed([v.group.size, v.group.carts ? cartText(v).toLowerCase() : t('walking')])}</small></button>
+        <button type="button" class="link who" onClick=${() => onPick(v.id)}><b>${nameOf(v)}</b><small>${listed([v.group.size, v.group.carts ? cartText(v).toLowerCase() : v.group.mode === 'walk' && t('walking')])}</small></button>
         <span class="how"><${Chip} tone=${tone}>${text}<//><small>${signed(v.over)} ${t('min')}</small></span>
         ${!readOnly && html`<div class="spots">${/** @type {[string, number][]} */ ([[t('Tee'), 0.05], [t('Fairway'), 0.5], [t('Green'), 0.9]]).map(([word, part]) => html`<button class="btn" type="button" onClick=${() => act.see(v, i, part)}>${word}</button>`)}</div>`}</li>`;
-    })}</ul>` : html`<p class="muted panel-body">${t('Nobody should be here right now.')}</p>`}
-    ${out.length > list.length || all ? html`<div class="more-groups"><button class="btn small quiet" type="button" onClick=${() => showAll(!all)}>${all ? t('Only groups near this hole') : t('Somebody else is here')}</button></div>` : null}`;
+    })}</ul>` : html`<p class="muted panel-body">${t('No groups expected here right now.')}</p>`}
+    ${out.length > list.length || all ? html`<div class="more-groups"><button class="btn small quiet" type="button" onClick=${() => showAll(!all)}>${all ? t('Show nearby groups only') : t('Record another group here')}</button></div>` : null}`;
 }
 
 /** One look at the position of this phone. It is not kept and not sent anywhere. @param {import('../../core/types.d.ts').Course} course @param {(hole: number) => void} go */
 function findMe(course, go) {
-  if (!navigator.geolocation) { toast(t('This phone does not share its position.')); return; }
+  if (!navigator.geolocation) { toast(t('This phone is not sharing its location.')); return; }
   navigator.geolocation.getCurrentPosition(p => {
     const hit = nearestHole(course.holes, [p.coords.longitude, p.coords.latitude]);
     if (hit && hit.metres < 400) go(hit.hole); else toast(t('You are not on the course.'));
-  }, () => toast(t('The position is not available. Choose the hole with the arrows.')), { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
+  }, () => toast(t('Location is unavailable. Select the hole with the arrows.')), { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
 }

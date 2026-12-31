@@ -20,9 +20,9 @@ import { forField, fromField } from './booking.js';
 /** @param {ViewProps & {times: boolean, onClose: () => void}} p  times: begin with the tab that makes tee times */
 export function ImportDialog(p) {
   const [tab, setTab] = useState(p.times ? 'times' : 'paste');
-  return html`<${Dialog} wide title=${tab === 'times' ? t('Make tee times') : t('Import a tee sheet')} onClose=${p.onClose}>
+  return html`<${Dialog} wide title=${tab === 'times' ? t('Create tee times') : t('Import a tee sheet')} onClose=${p.onClose}>
     <div class="sheet-import">
-      <${Choice} label=${t('Where the groups come from')} value=${tab} onChange=${setTab} options=${[['paste', t('Paste or open a file')], ['times', t('Make tee times')]]} />
+      <${Choice} label=${t('Tee sheet source')} value=${tab} onChange=${setTab} options=${[['paste', t('Paste or open a file')], ['times', t('Create tee times')]]} />
       ${tab === 'paste' ? html`<${PasteTab} ...${p} onTimes=${() => setTab('times')} />` : html`<${TimesTab} ...${p} />`}
     </div><//>`;
 }
@@ -48,7 +48,7 @@ function write({ store, course }, add, change, remove, done) {
 async function textOf(file, tab) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const starts = String.fromCharCode(...bytes.subarray(0, 5));
-  if (starts.startsWith('%PDF') || /\.pdf$/i.test(file.name)) throw new Error(t('A PDF cannot be read directly. Open it, select all, copy, and paste it here.'));
+  if (starts.startsWith('%PDF') || /\.pdf$/i.test(file.name)) throw new Error(t('PDF files are not supported. Open the file, select all, copy, and paste here.'));
   if (starts.startsWith('PK') || starts.startsWith('\u00d0\u00cf') || /\.xlsx?$/i.test(file.name)) {
     const book = await readXlsx(bytes, { tab, fits: cells => !!readText(cellsToText(cells)).sheet?.groups.length });
     return { text: cellsToText(book.cells), file, tab: book.tab, tabs: book.tabs };
@@ -107,38 +107,38 @@ function PasteTab(p) {
       onDrop=${(/** @type {DragEvent} */ e) => { e.preventDefault(); setOver(false); void open(e.dataTransfer?.files[0]); }}>
       <label for="sheet-text" class="label">${t('Tee sheet of {date}', { date: longDate(atTime(store.day, 720, course.tz), course.tz) })}</label>
       <textarea id="sheet-text" class=${cx(small && !!text && 'small')} value=${text} autofocus spellcheck=${false} wrap="off"
-        placeholder=${t('Copy the rows of the day from your booking system, a spreadsheet, a web page or an email, and paste them here.')}
+        placeholder=${t('Copy the day\'s rows from your booking system, a spreadsheet, a web page or an email, and paste them here.')}
         onPaste=${() => { setSmall(true); setGun(''); setRemove(false); setBook(null); }} onInput=${(/** @type {any} */ e) => { setText(e.target.value); setTrouble(''); if (!e.target.value) { setSmall(false); setBook(null); } }}></textarea>
-      <div class="row spread"><p class="muted small">${t('Or drop a file here: Excel (.xlsx), CSV or text. For a PDF, open it, select all, copy, and paste it here.')}</p>
+      <div class="row spread"><p class="muted small">${t('Or drop an Excel (.xlsx), CSV or text file here. For a PDF, open it, select all, copy, and paste here.')}</p>
         <button class="btn small" type="button" onClick=${() => picker.current?.click()}><${Icon} name="upload" size=${15} />${t('Choose a file')}</button>
         <input ref=${picker} type="file" hidden accept=".csv,.txt,.tsv,.xlsx,.xls,.pdf" aria-label=${t('Tee sheet file')} onChange=${(/** @type {any} */ e) => { void open(e.target.files[0]); e.target.value = ''; }} /></div>
     </div>
     ${error && html`<p class="note bad" role="alert">${error}</p>`}
-    ${book?.tabs && book.tabs.length > 1 && html`<div class="sheet-tab"><${Field} label=${t('Tab of the Excel file')}>${(/** @type {string} */ id) => html`<select id=${id} value=${book.tab} onChange=${(/** @type {any} */ e) => { void open(book.file, e.target.value); }}>${book.tabs?.map(x => html`<option value=${x}>${x}</option>`)}</select>`}<//></div>`}
+    ${book?.tabs && book.tabs.length > 1 && html`<div class="sheet-tab"><${Field} label=${t('Excel worksheet')}>${(/** @type {string} */ id) => html`<select id=${id} value=${book.tab} onChange=${(/** @type {any} */ e) => { void open(book.file, e.target.value); }}>${book.tabs?.map(x => html`<option value=${x}>${x}</option>`)}</select>`}<//></div>`}
     ${sheet && html`
       <div class="sheet-result" aria-live="polite"><h3>${summary(sheet, groups, store.day, course.tz)}</h3>
         ${booked && groups.length > 0 && html`<p class="muted">${compared(add.length, change.length, same)}</p>`}</div>
-      ${sheet.date && sheet.date !== store.day && html`<div class="note warn row spread"><span>${t('This sheet says {date}. The groups go into {day}.', { date: longDate(atTime(sheet.date, 720, course.tz), course.tz), day: longDate(atTime(store.day, 720, course.tz), course.tz) })}</span>
+      ${sheet.date && sheet.date !== store.day && html`<div class="note warn row spread"><span>${t('This tee sheet is dated {date}. Groups will be added to {day}.', { date: longDate(atTime(sheet.date, 720, course.tz), course.tz), day: longDate(atTime(store.day, 720, course.tz), course.tz) })}</span>
         ${store.kind !== 'demo' && html`<button class="btn small" type="button" onClick=${() => { void store.openDay(/** @type {string} */ (sheet.date)); }}>${t('Open {date}', { date: longDate(atTime(sheet.date, 720, course.tz), course.tz) })}</button>`}</div>`}
-      ${sheet.questions.length > 0 && html`<div class="note sheet-asks"><b>${t('Please check')}</b><ul>${sheet.questions.map(q => html`<li>${said(q)}</li>`)}</ul>
-        ${!groups.length && sheet.open > 0 && html`<button class="btn small" type="button" onClick=${onTimes}>${t('Make tee times instead')}</button>`}
-        ${groups.length > 0 && !shotgun && html`<p class="small muted">${t('Correct the text above, or change a group after you have added it.')}</p>`}</div>`}
-      ${shotgun && html`<div class="sheet-gun"><${Field} label=${t('Everybody starts at')}>${(/** @type {string} */ id) => html`<input id=${id} type="time" value=${gun || forField(sheet.groups[0].minute)} onInput=${(/** @type {any} */ e) => setGun(e.target.value)} />`}<//></div>`}
+      ${sheet.questions.length > 0 && html`<div class="note sheet-asks"><b>${t('Review required')}</b><ul>${sheet.questions.map(q => html`<li>${said(q)}</li>`)}</ul>
+        ${!groups.length && sheet.open > 0 && html`<button class="btn small" type="button" onClick=${onTimes}>${t('Create tee times instead')}</button>`}
+        ${groups.length > 0 && !shotgun && html`<p class="small muted">${t('Edit the text above, or edit a group after importing.')}</p>`}</div>`}
+      ${shotgun && html`<div class="sheet-gun"><${Field} label=${t('All groups start at')}>${(/** @type {string} */ id) => html`<input id=${id} type="time" value=${gun || forField(sheet.groups[0].minute)} onInput=${(/** @type {any} */ e) => setGun(e.target.value)} />`}<//></div>`}
       ${groups.length > 0 && html`<${Preview} ...${p} add=${add} change=${change} booked=${booked} />`}
       ${missing.length > 0 && html`<label class="check"><input type="checkbox" checked=${remove} onChange=${(/** @type {any} */ e) => setRemove(e.target.checked)} />
-        <span>${n(missing.length, 'Remove 1 group that is no longer on the sheet', 'Remove {n} groups that are no longer on the sheet')}
+        <span>${n(missing.length, 'Remove 1 group no longer on the tee sheet', 'Remove {n} groups no longer on the tee sheet')}
           <span class="muted small sheet-gone">${listed(missing.map(id => t('{time} {name}', { time: clock(board.byId[id]?.group.tee ?? 0, course.tz), name: board.byId[id] ? nameOf(board.byId[id]) : '' })))}</span></span></label>`}
-      ${sheet.dropped.length > 0 && html`<p class="muted small">${n(sheet.dropped.length, 'Left out because it is personal: the column {names}.', 'Left out because they are personal: the columns {names}.', { names: listed(sheet.dropped) })}</p>`}
+      ${sheet.dropped.length > 0 && html`<p class="muted small">${n(sheet.dropped.length, 'Not imported because it contains personal data: column {names}.', 'Not imported because they contain personal data: columns {names}.', { names: listed(sheet.dropped) })}</p>`}
       ${sheet.skipped.length > 0 && html`<details class="sheet-skipped" open=${sheet.skipped.length <= 6}><summary>${n(sheet.skipped.length, '1 line was skipped', '{n} lines were skipped')}</summary>
         <div class="scroll-x"><table class="table"><thead><tr><th scope="col" class="num">${t('Line')}</th><th scope="col">${t('Text')}</th><th scope="col">${t('Reason')}</th></tr></thead>
           <tbody>${sheet.skipped.map(s => html`<tr><td class="num">${s.line}</td><td>${s.text}</td><td>${said(s.why)}</td></tr>`)}</tbody></table></div></details>`}`}
-    <div class="dialog-foot">${booked && groups.length > 0 && html`<p class="muted small grow">${t('Groups that have started stay as they are.')}</p>`}
+    <div class="dialog-foot">${booked && groups.length > 0 && html`<p class="muted small grow">${t('Groups that have teed off are not changed.')}</p>`}
       <button class="btn" type="button" onClick=${onClose}>${t('Cancel')}</button>
       <button class="btn main" type="button" disabled=${!work} onClick=${save}>${buttonText(groups.length, add.length, work)}</button></div>`;
 }
 
 /** @param {number} read @param {number} add @param {number} work */
-const buttonText = (read, add, work) => (!read && !work ? t('Add the groups') : !work ? t('Nothing to change') : add === work ? n(add, 'Add 1 group', 'Add {n} groups') : n(work, 'Make 1 change', 'Make {n} changes'));
+const buttonText = (read, add, work) => (!read && !work ? t('Import groups') : !work ? t('Nothing to change') : add === work ? n(add, 'Add 1 group', 'Add {n} groups') : n(work, 'Make 1 change', 'Make {n} changes'));
 
 /** "52 groups from 6:30 AM to 3:40 PM, 6 open times, 3 lines skipped" @param {Sheet} sheet @param {SheetGroup[]} groups @param {string} day @param {string} tz */
 function summary(sheet, groups, day, tz) {
@@ -154,14 +154,14 @@ function summary(sheet, groups, day, tz) {
 }
 
 /** @param {number} add @param {number} change @param {number} same */
-const compared = (add, change, same) => (add + change === 0 ? t('All of them are on the tee sheet already.')
-  : t('Compared with the tee sheet: {add} new, {change} changed, {same} the same.', { add, change, same }));
+const compared = (add, change, same) => (add + change === 0 ? t('All groups are already on the tee sheet.')
+  : t('Compared with the current tee sheet: {add} new, {change} changed, {same} unchanged.', { add, change, same }));
 
 /** What a change does, "Players 4, was 3". @param {Partial<Group>} patch @param {Group} old @param {import('../../core/types.d.ts').Course} course */
 function patchText(patch, old, course) {
   const holes = (/** @type {string|undefined} */ id) => course.routes.find(r => r.id === id)?.holes.length ?? 0;
   return strung([
-    patch.name !== undefined && (old.name ? t('Name was {old}', { old: old.name }) : t('Name is new')),
+    patch.name !== undefined && (old.name ? t('Name was {old}', { old: old.name }) : t('Name added')),
     patch.size !== undefined && t('{n} players, was {old}', { n: patch.size, old: old.size }),
     patch.carts !== undefined && (old.carts ? t('Carts {carts}, was {old}', { carts: patch.carts, old: old.carts }) : t('Carts {carts}', { carts: patch.carts })),
     patch.mode !== undefined && (patch.mode === 'walk' ? t('Walking, was riding') : t('Riding, was walking')),
@@ -215,15 +215,15 @@ function TimesTab(p) {
     onClose();
   };
   return html`<form class="sheet-form" onSubmit=${save}>
-    <p class="muted">${t('For a course without booking software. Every time becomes a group without a name. Add names and carts when people arrive, and remove the times that stay empty.')}</p>
+    <p class="muted">${t('For courses without a booking system. Each time is added as an unnamed group. Add names and carts at check-in, and remove open times.')}</p>
     <div class="sheet-times">
       <${Field} label=${t('First tee time')} error=${wrong.first}>${(/** @type {string} */ id) => html`<input id=${id} type="time" value=${form.first} onInput=${typed('first')} />`}<//>
       <${Field} label=${t('Last tee time')} error=${wrong.last}>${(/** @type {string} */ id) => html`<input id=${id} type="time" value=${form.last} onInput=${typed('last')} />`}<//>
-      <${Field} label=${t('Minutes apart')} error=${wrong.every} hint=${every % 1 === 0.5 ? t('{a} and {b} in turn', { a: Math.floor(every), b: Math.ceil(every) }) : t('7.5 means 7 and 8 in turn')}>${(/** @type {string} */ id) => html`<input id=${id} inputmode="decimal" value=${form.every} autocomplete="off" onInput=${typed('every')} />`}<//>
-      <div class="field"><span class="label">${t('Players in a group')}</span><div class="row"><${Choice} label=${t('Players in a group')} value=${form.size} onChange=${(/** @type {number} */ size) => setForm({ ...form, size })} options=${[1, 2, 3, 4, 5].map(k => [k, String(k)])} /></div></div>
+      <${Field} label=${t('Tee time interval')} error=${wrong.every} hint=${every % 1 === 0.5 ? t('{a} and {b}, alternating', { a: Math.floor(every), b: Math.ceil(every) }) : t('7.5 alternates 7 and 8')}>${(/** @type {string} */ id) => html`<input id=${id} inputmode="decimal" value=${form.every} autocomplete="off" onInput=${typed('every')} />`}<//>
+      <div class="field"><span class="label">${t('Players per group')}</span><div class="row"><${Choice} label=${t('Players per group')} value=${form.size} onChange=${(/** @type {number} */ size) => setForm({ ...form, size })} options=${[1, 2, 3, 4, 5].map(k => [k, String(k)])} /></div></div>
     </div>
-    ${ok && html`<div class="sheet-result"><h3>${add.length ? n(add.length, '1 tee time to add, {from}', '{n} tee times to add, {from} to {to}', { from: time(add[0].minute), to: time(add[add.length - 1].minute) }) : t('Every one of these times has a group already.')}</h3>
-      ${taken > 0 && add.length > 0 && html`<p class="muted">${n(taken, '1 more time has a group already.', '{n} more times have a group already.')}</p>`}
+    ${ok && html`<div class="sheet-result"><h3>${add.length ? n(add.length, '1 tee time to add, {from}', '{n} tee times to add, {from} to {to}', { from: time(add[0].minute), to: time(add[add.length - 1].minute) }) : t('Every time in this range is already booked.')}</h3>
+      ${taken > 0 && add.length > 0 && html`<p class="muted">${n(taken, '1 more time is already booked.', '{n} more times are already booked.')}</p>`}
       <p class="muted small">${add.length > 9 ? t('{times} and {n} more', { times: listed(add.slice(0, 8).map(g => time(g.minute))), n: add.length - 8 }) : listed(add.map(g => time(g.minute)))}</p></div>`}
     <div class="dialog-foot"><button class="btn" type="button" onClick=${onClose}>${t('Cancel')}</button><button class="btn main" type="submit" disabled=${!add.length}>${add.length ? n(add.length, 'Add 1 tee time', 'Add {n} tee times') : t('Add the tee times')}</button></div>
   </form>`;

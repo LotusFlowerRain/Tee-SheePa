@@ -14,7 +14,7 @@ export class Refusal extends Error {
   /** @param {number} status @param {string} message */
   constructor(status, message) { super(message); this.status = status; }
 }
-export const NO_KEY = 'This link no longer works. Ask the manager for a new one.';
+export const NO_KEY = 'This link is no longer valid. Ask your manager for a new one.';
 export const TOO_MANY = 'Too many tries from this address. Wait ten minutes and try again.';
 
 export const API_HEADERS = {

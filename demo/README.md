@@ -1,6 +1,6 @@
 # The demo course
 
-The demo plays on the real Stanford Golf Course. The groups, their names and everything that happens to them are invented.
+The demo plays on the real Stanford Golf Course. The groups, their names and all events of the day are simulated.
 
 | File | Where it comes from | Terms |
 |---|---|---|
@@ -9,4 +9,4 @@ The demo plays on the real Stanford Golf Course. The groups, their names and eve
 | `stanford-logo.png` | Logo of Stanford University | A trademark of Stanford University, see below |
 | `day.js` | Written for this project | MIT, like the rest of the program |
 
-The name and the logo of Stanford belong to Stanford University. They are shown to give an example of a course with its own look, and they are not covered by the licence of this project. Tee-SheePa is not affiliated with Stanford University or endorsed by it. Anybody who builds on this project should replace this folder with a course of their own: change the import in `day.js` and the texts that name the course.
+The name and the logo of Stanford belong to Stanford University. They are shown to give an example of a course with its own look, and they are not covered by the license of this project. Tee-SheePa is not affiliated with Stanford University or endorsed by it. Anyone who builds on this project should replace this folder with a course of their own: change the import in `day.js` and the texts that name the course.

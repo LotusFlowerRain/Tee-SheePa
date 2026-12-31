@@ -74,7 +74,7 @@
   .start-holes { grid-template-columns: 1fr; } .start-map { height: 340px; }
 }
 @media (max-width: 760px) {
-  .start-head { grid-template-columns: 1fr auto; padding: 6px var(--s4); gap: 0 12px; } .start-head > .btn { grid-column: 2; grid-row: 1; padding-inline: 0; min-height: 44px; } .start-steps { grid-column: 1 / -1; }
+  .start-head { grid-template-columns: 1fr auto; padding: 6px var(--s4); gap: 0 12px; } .start-head > .btn { grid-column: 2; grid-row: 1; padding-inline: 0; min-height: 44px; } .start-steps { grid-column: 1 / -1; gap: 0 4px; } .start-steps button { min-width: 44px; min-height: 44px; }
   .start-main { padding: 20px var(--s3) 0; } .start-title h1 { font-size: 22px; } .start-find-cols, .start-pace { grid-template-columns: 1fr; }
   .start-foot { margin-inline: calc(-1 * var(--s3)); padding-inline: var(--s3); } .start-foot > div { flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; } .start-foot p { order: -1; flex-basis: 100%; text-align: start; } .start-foot p:empty { display: none; }
   .settings-cell { min-height: 44px; } .settings-tv > .btn { margin-top: 23px; } .start-load .btn.quiet { margin: 0; } .start-loops > div { grid-template-columns: 1fr 1fr; } .start-count { width: 72px; }
@@ -98,30 +98,14 @@
 .settings-map { height: 430px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); overflow: hidden; } .settings-head + .settings-map { border-top: 0; }
 .settings-sum { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--warn-soft); border-radius: 0 0 var(--r) var(--r); } .settings-sum p { flex: 1; min-width: 220px; }
 .settings-list { display: grid; gap: 6px; padding-inline-start: 20px; list-style: disc; } ol.settings-list { list-style: decimal; }
-.settings-link { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; } .settings-link .settings-qr, .settings-codes .settings-qr { border: 1px solid var(--line); }
+.settings-link { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; } .settings-link .settings-qr { border: 1px solid var(--line); }
 .settings-roles { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; } .settings-roles legend { padding: 0; margin-bottom: 8px; } .settings-roles b { font-weight: 600; } .settings-roles small { display: block; color: var(--ink-2); font-size: 14px; } .settings-add { gap: 18px; }
-.settings-codes-form { display: grid; grid-template-columns: minmax(0, 200px) 76px 76px auto; gap: 14px; align-items: start; }
-.settings-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; text-align: center; } .settings-codes li { display: grid; gap: 5px; } .settings-codes b { font-weight: 600; }
 .settings-delete { display: grid; grid-template-columns: minmax(0, 340px) auto; gap: 12px; align-items: end; justify-content: start; }
 .settings-narrow { max-width: 260px; } .settings-facts .chip { margin-inline-start: 6px; }
 
-@media (max-width: 940px) { .settings { grid-template-columns: 168px minmax(0, 1fr); gap: var(--s4); } .settings-codes-form { grid-template-columns: minmax(0, 1fr) 76px 76px; } .settings-codes-form > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 940px) { .settings { grid-template-columns: 168px minmax(0, 1fr); gap: var(--s4); } }
 @media (max-width: 760px) {
   .settings { grid-template-columns: 1fr; gap: var(--s3); } .settings-nav { display: none; } .settings-pick { display: block; } .settings-title { display: none; }
   .settings-two { grid-template-columns: 1fr; } .settings-head { align-items: flex-start; gap: 10px; } .settings-head > div:first-child { flex-basis: 100%; } .settings .btn.small { min-height: 44px; } .settings-roles .check { min-height: 44px; } .settings-map { height: 340px; } .settings-link { grid-template-columns: 1fr; } .settings-link .settings-qr { max-width: 240px; margin: 0 auto; }
-  .settings-page > .settings-bar.on { bottom: calc(56px + env(safe-area-inset-bottom)); } .settings-delete { grid-template-columns: 1fr; } .settings-codes { grid-template-columns: 1fr 1fr; }
-}
-/* Codes on paper, to stick on the phones. */
-.poster-cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
-.poster { border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: #fff; color: #18211d; text-align: center; padding-bottom: 18px; } .poster .course-look { border-radius: 0; } .poster .course { justify-content: center; }
-.poster h3 { font-size: 21px; line-height: 1.2; margin: 16px 18px 10px; } .poster .settings-qr { width: 170px; height: 170px; margin: 0 auto; } .poster ol { list-style: decimal; display: inline-grid; gap: 2px; margin: 10px 18px 10px 38px; padding: 0; text-align: start; font-weight: 600; } .poster > p { font-size: 13px; line-height: 1.35; margin: 0 18px; color: #51605a; }
-@media (max-width: 760px) { .poster-cols { grid-template-columns: 1fr; } }
-
-@media print {
-  body:has(.settings-codes) :is(.rail, .bar, .demo, .settings-nav, .settings-pick, .settings-title, .settings-head, .toasts, .settings-page > :not(:has(.settings-codes)), .settings-body > :not(.settings-codes)) { display: none; }
-  body:has(.settings-codes) :is(.frame, .settings, .page) { display: block; padding: 0; } body:has(.settings-codes) .panel { border: 0; }
-  .settings-codes { grid-template-columns: repeat(4, 1fr); } .settings-codes li { break-inside: avoid; }
-  body:has(.poster) :is(.bar, .demo, .settings-nav, .settings-pick, .settings-title, .settings-head, .toasts, .rail, .settings-page > :not(:has(.poster)), .poster-cols > :not(.poster)) { display: none; }
-  body:has(.poster) :is(.frame, .settings, .page, .poster-cols) { display: block; padding: 0; } body:has(.poster) .panel { border: 0; }
-  .poster { width: 150mm; margin: 0 auto; border: 0; font-size: 15pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .poster .course { padding: 8mm; } .poster .course img { width: 22mm; height: 22mm; } .poster .course strong { font-size: 24pt; } .poster h3 { font-size: 34pt; margin: 12mm 0 6mm; } .poster .settings-qr { width: 88mm; height: 88mm; } .poster ol { font-size: 19pt; gap: 2mm; margin: 8mm 0; } .poster > p { font-size: 12.5pt; }
+  .settings-page > .settings-bar.on { bottom: calc(56px + env(safe-area-inset-bottom)); } .settings-delete { grid-template-columns: 1fr; }
 }

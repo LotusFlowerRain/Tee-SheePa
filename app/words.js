@@ -16,6 +16,21 @@ export const knowCourse = c => { place = c; };
 
 /** The name on the booking, or the tee time when there is none. @param {GroupView} v */
 export const nameOf = v => bookingName(v.group, v.id);
+/** The golfer, or the number on their phone while nobody has typed a name. @param {import('../core/types.d.ts').PhoneDot} p */
+export const golferName = p => p.name || t('Phone {n}', { n: p.number });
+/**
+ * A group that was booked without a name is called after the golfers who have checked in. That name is
+ * nowhere in the log: it goes with the phone when the round is over. And there are at least as many of them as phones.
+ * @param {import('../core/types.d.ts').Day} day @param {import('../core/types.d.ts').PhoneDot[]} phones @returns {import('../core/types.d.ts').Day}
+ */
+export function withGolfers(day, phones) {
+  const groups = { ...day.groups };
+  for (const p of [...phones].sort((a, b) => a.joined - b.joined)) {
+    const g = p.group === null ? undefined : groups[p.group];
+    if (g) groups[g.id] = { ...g, name: g.name.trim() ? g.name : p.name, golfers: [...(g.golfers ?? []), golferName(p)], size: Math.max(g.size, phones.filter(x => x.group === g.id).length) };
+  }
+  return { ...day, groups };
+}
 /** The same for the log of a day, which may have lost a group. @param {import('../core/types.d.ts').Group|undefined} g @param {string} id */
 export function bookingName(g, id) {
   if (!g) return t('Group {id}', { id: id.slice(-3) });
@@ -59,7 +74,7 @@ export function roundTime(v) {
 }
 
 /** Whether a group that should have started a short while ago still waits for somebody to note it. @param {GroupView} v @param {number} now @param {number} within minutes */
-export const startNotNoted = (v, now, within) => v.group.startedAt === null && !v.group.seen.length && now - v.group.tee < within * 60000;
+export const startNotNoted = (v, now, within) => v.group.startedAt === null && v.seenAgo === null && now - v.group.tee < within * 60000;
 
 /** "4 players, carts 13, 14" @param {GroupView} v */
 export const party = v => t('{players}, {ride}', { players: n(v.group.size, '1 player', '{n} players'), ride: v.group.mode === 'walk' ? t('walking') : v.group.carts ? cartText(v).toLowerCase() : t('riding') });
@@ -75,13 +90,13 @@ export function initials(v) {
 export function stateOf(v, b) {
   switch (v.state) {
     case 'booked': return { text: t('Booked'), tone: '' };
-    case 'late': return { text: t('Late to the tee'), tone: 'warn' };
+    case 'late': return { text: t('Late to tee'), tone: 'warn' };
     case 'finished': return { text: t('Finished'), tone: '' };
     case 'left': return { text: t('Left early'), tone: '' };
     case 'noshow': return { text: t('No show'), tone: '' };
-    case 'slow': { const call = b.calls.find(c => c.group === v.id); return { text: call?.stage === 'sent' ? t('Marshal on the way') : call ? t('Holding others up') : t('Behind'), tone: 'bad' }; }
-    case 'held': return { text: t('Waiting'), tone: 'info' };
-    case 'watch': return { text: t('Falling behind'), tone: 'warn' };
+    case 'slow': { const call = b.calls.find(c => c.group === v.id); return { text: call?.stage === 'sent' ? t('Marshal dispatched to group') : call ? t('Causing delay') : t('Out of position'), tone: 'bad' }; }
+    case 'held': return { text: t('Held up'), tone: 'info' };
+    case 'watch': return { text: t('Watch'), tone: 'warn' };
     default: return { text: t('On pace'), tone: 'ok' };
   }
 }
@@ -91,23 +106,23 @@ export function standing(v, b) {
   const over = Math.round(v.over), own = Math.round(v.own), held = Math.round(v.held);
   switch (v.state) {
     case 'booked': return t('Not on the course yet.');
-    case 'late': return t('Should have teed off by now.');
-    case 'noshow': return t('Did not turn up.');
+    case 'late': return t('Past tee time.');
+    case 'noshow': return t('Marked as a no show.');
     case 'left': return t('Left the course early.');
     case 'finished': return t('Finished in {time}.', { time: roundTime(v) });
-    case 'slow': return t('{own} min behind through slow play, with room in front of them.', { own });
+    case 'slow': return t('{own} min out of position, with an open hole ahead.', { own });
     case 'held': {
       const by = v.heldBy ? b.byId[v.heldBy] : null;
-      return by ? t('{over} min over, and they cannot go faster: they are waiting behind {name}.', { over, name: nameOf(by) })
-        : t('{over} min over, waiting behind the group in front.', { over });
+      return by ? t('{over} min over time par, held up by {name}. No action needed.', { over, name: nameOf(by) })
+        : t('{over} min over time par, held up by the group ahead.', { over });
     }
-    case 'watch': return t('{own} min over. Worth an eye.', { own: Math.max(own, over) });
+    case 'watch': return t('{own} min over time par. Watch.', { own: Math.max(own, over) });
     default:
-      if (over <= -5) return t('{m} min quicker than the goal.', { m: -over });
-      if (over >= 5 && held >= over / 2) return t('{over} min over. {held} min of it were lost waiting.', { over, held: Math.min(held, over) });
-      if (over >= 5) return b.field > 1.04 ? t('{over} min over, about the same as everybody today.', { over }) : t('{over} min over by estimate.', { over });
-      if (held >= 5) return t('Close to the goal, with {held} min lost waiting.', { held });
-      return t('Close to the goal.');
+      if (over <= -5) return t('{m} min under time par.', { m: -over });
+      if (over >= 5 && held >= over / 2) return t('{over} min over time par, {held} min of it held up.', { over, held: Math.min(held, over) });
+      if (over >= 5) return b.field > 1.04 ? t('{over} min over time par, in line with the field today.', { over }) : t('Estimated {over} min over time par.', { over });
+      if (held >= 5) return t('Near time par, held up for {held} min.', { held });
+      return t('Near time par.');
   }
 }
 
@@ -121,8 +136,8 @@ const waitingBehind = (call, b) => call.waiting.filter(id => b.byId[id].state ==
 export function callTitle(call, b) {
   const v = b.byId[call.group], waiting = waitingBehind(call, b);
   return call.kind === 'slow'
-    ? t('{name} is holding up play', { name: nameOf(v) })
-    : t('{count} groups are waiting in line', { count: waiting < 2 ? call.waiting.length : waiting });
+    ? t('{name} is out of position', { name: nameOf(v) })
+    : t('{count} groups are backed up', { count: waiting < 2 ? call.waiting.length : waiting });
 }
 
 /** What is known about a call, one fact per sentence. @param {Call} call @param {Board} b @param {Course} c @returns {string[]} */
@@ -131,17 +146,17 @@ export function callFacts(call, b, c) {
   /** @type {string[]} */
   const out = [];
   if (call.kind === 'slow') {
-    out.push(t('{own} min behind through slow play.', { own: Math.round(v.own) }));
-    if (v.open.length) out.push(n(v.open.length, 'Hole {holes} is open in front of them.', 'Holes {holes} are open in front of them.', { holes: holeList(c, v.open) }));
+    out.push(t('{own} min of slow play.', { own: Math.round(v.own) }));
+    if (v.open.length) out.push(n(v.open.length, 'Hole {holes} is open ahead.', 'Holes {holes} are open ahead.', { holes: holeList(c, v.open) }));
     const waiting = waitingBehind(call, b);
-    if (waiting) out.push(n(waiting, '1 group is waiting behind.', '{n} groups are waiting behind.'));
+    if (waiting) out.push(n(waiting, '1 group held up behind.', '{n} groups held up behind.'));
   } else if (v.own >= c.limits.watch) {
-    out.push(t('{name} at the front may be losing time, about {own} min. It is not certain.', { name: nameOf(v), own: Math.round(v.own) }));
+    out.push(t('{name} at the front may be losing time, about {own} min. Unconfirmed.', { name: nameOf(v), own: Math.round(v.own) }));
   } else {
-    out.push(t('Nobody in this line is playing slowly.'));
-    if (c.holes[call.hole].par <= 3) out.push(t('A par 3 is the narrow point: ask the group on the green to wave the next one up.'));
+    out.push(t('No group in this backup is playing slowly.'));
+    if (c.holes[call.hole].par <= 3) out.push(t('The bottleneck is a par 3. Ask the group on the green to wave up the group behind.'));
   }
-  if (v.doubt) out.push(t('Check {name} first: they are in front, and nobody has seen them lately.', { name: nameOf(b.byId[v.doubt]) }));
+  if (v.doubt) out.push(t('Check {name} first. They are directly ahead and have not been seen recently.', { name: nameOf(b.byId[v.doubt]) }));
   return out;
 }
 
@@ -152,34 +167,34 @@ function ago(call, b) {
 }
 
 /** Somebody was sent. @param {Call} call @param {Board} b */
-export const onTheWay = (call, b) => t('Somebody is on the way, sent {time}.', { time: ago(call, b) });
+export const onTheWay = (call, b) => t('Marshal dispatched {time}.', { time: ago(call, b) });
 
 /** What came of a visit so far. @param {Call} call @param {Board} b */
 export function afterVisit(call, b) {
   const time = ago(call, b), m = Math.round(call.gained ?? 0);
-  if (m >= 1) return t('Spoken to {time}. They have won back {m} min since then.', { time, m });
-  return call.gained === null ? t('Spoken to {time}. They have two holes to catch up.', { time }) : t('Spoken to {time}. They keep up since then.', { time });
+  if (m >= 1) return t('Contacted {time}. Recovered {m} min since.', { time, m });
+  return call.gained === null ? t('Contacted {time}. Two holes to regain position.', { time }) : t('Contacted {time}. Keeping pace since.', { time });
 }
 
 /** What it costs to do nothing. @param {Call} call */
 export function callCost(call) {
   if (call.affected.length < 2 || call.lost < 10) return '';
   const each = Math.round(call.lost / call.affected.length);
-  return t('If nothing changes, {count} groups finish about {each} min later.', { count: call.affected.length, each });
+  return t('Projected impact: {count} groups finish about {each} min later.', { count: call.affected.length, each });
 }
 
 /** How a marshal can open the conversation, a little firmer each time. The first steps follow the R&A Pace of Play manual, the last one the rules of many courses. @param {number} visits */
 export function advice(visits) {
-  if (visits === 0) return t('Say hello and ask if everything is all right. Help with a lost ball. Then ask them to catch up over the next two holes, and leave.');
-  if (visits === 1) return t('They have been asked once. Suggest something practical: pick up at double par, or play from the forward tees.');
-  return t('They have been asked {n} times. The next step is letting the group behind through, or moving up a hole.', { n: visits });
+  if (visits === 0) return t('Greet the group and offer help, for example with a lost ball. Ask them to regain position over the next two holes.');
+  if (visits === 1) return t('Second contact. Suggest a practical step: pick up at double par, or play the forward tees.');
+  return t('Contacted {n} times. Next step: have the group behind play through, or move the group up one hole.', { n: visits });
 }
 
 /** How sure the position is. @param {GroupView} v */
 export function trustText(v) {
-  if (v.seenAgo === null) return t('Nobody has seen them yet. Position worked out from the tee time.');
+  if (v.seenAgo === null) return t('Not yet observed. Position estimated from tee time.');
   const m = Math.round(v.seenAgo);
   // A golfer can stop at any moment, so only a fresh position is called live.
-  if (v.trust === 'live' && !(v.phone && m >= 1)) return v.phone ? t('Live from a phone in the group.') : t('Live from the tracker.');
-  return m < 1 ? t('Seen just now.') : v.trust !== 'guess' ? t('Seen {m} min ago.', { m }) : t('Last seen {m} min ago. Position is an estimate.', { m });
+  if (v.trust === 'live' && m < 1) return t('Live position from a golfer phone.');
+  return m < 1 ? t('Seen just now.') : v.trust !== 'guess' ? t('Seen {m} min ago.', { m }) : t('Last seen {m} min ago. Position estimated.', { m });
 }

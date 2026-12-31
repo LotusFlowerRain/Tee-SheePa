@@ -6,8 +6,8 @@
 // @ts-check
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openChrome, startApp } from '../test/browser/helpers.js';
-import { figure, hero, phones, preview } from './artwork.js';
+import { SITE, asSite, openChrome, startApp } from '../test/browser/helpers.js';
+import { counter, figure, hero, phones, poster, preview } from './artwork.js';
 
 /** @typedef {import('playwright-core').Page} Page */
 
@@ -20,25 +20,29 @@ const pause = (/** @type {Page} */ p) => p.getByRole('button', { name: 'Pause' }
 /** Name, address, size and what to do before the picture. @type {[string, string, {width: number, height: number}, ((p: Page) => Promise<unknown>)?, string?][]} */
 const PICTURES = [
   ['live-board', '#/live', { width: 1200, height: 840 }, pause],
-  ['course-map', '#/map', DESK, async p => { await pause(p); await p.locator('[data-group]').first().click(); }],
+  ['course-map', '#/map', { width: 1240, height: 775 }, async p => { await pause(p); await p.locator('[data-group]').first().click(); }],
   ['tee-sheet', '#/sheet', { width: 1120, height: 700 }, pause],
-  ['reports', '#/reports', { width: 1240, height: 1290 }, async p => { await pause(p); await p.getByText('What to change').waitFor(); }],
+  ['reports', '#/reports', { width: 1240, height: 1290 }, async p => { await pause(p); await p.getByText('Recommendations').waitFor(); }],
   ['television', '#/tv', { width: 1920, height: 1080 }],
   ['pace-table', '#/live', DESK, pause, '.groups'],
   ['setup', '#/start', { width: 1200, height: 880 }, async p => { // a real course, with its shapes from the public map server
     await p.getByLabel('Search for a course by name or town').fill('pasatiempo');
     await p.locator('.start-places button').first().click();
-    await p.getByRole('heading', { name: 'Check the holes' }).waitFor({ timeout: 40_000 });
+    await p.getByRole('heading', { name: 'Confirm scorecard' }).waitFor({ timeout: 40_000 });
   }],
   ['marshal', '#/marshal', PHONE, pause],
-  ['golfer-1', ON_COURSE, PHONE, p => p.getByRole('heading', { name: 'Share your position' }).waitFor()],
+  ['golfer-1', 'round.html#demo', PHONE, p => p.getByLabel('Your name').fill('Elena Martinez')],
   ['golfer-2', ON_COURSE, PHONE, async p => { await p.locator('.btn.main').click(); await p.locator('.far b').waitFor(); }],
+  ['counter-card', '#/checkin', DESK, async p => { await pause(p); await p.locator('.poster').waitFor(); }, '.poster'],
+  ['check-in', '#/live', { width: 1060, height: 690 }, async p => { await p.locator('.desk-card').waitFor({ timeout: 60_000 }); await pause(p); }], // the first golfer comes after some seconds
 ];
 
 /** Pictures that are drawn, and the part of the page they fill. @type {[string, () => string, string][]} */
 const DRAWN = [
   ['hero', () => hero(shot), '.ground'],
   ['phones', () => phones(shot), '.ground'],
+  ['counter', () => counter(shot), '.ground'],
+  ['video-poster', () => poster(shot), '.ground'],
   ['preview', () => preview(shot, readFileSync(new URL('../assets/icons/icon.svg', import.meta.url), 'utf8')), '.ground'],
   ['late-or-slow', () => figure(false), '.fig'],
   ['late-or-slow-dark', () => figure(true), '.fig'],
@@ -51,15 +55,17 @@ const [app, chrome] = await Promise.all([startApp(), openChrome()]);
 try {
   await Promise.all(PICTURES.filter(([name]) => !only.length || only.includes(name)).map(async ([name, path, viewport, act, part]) => {
     const page = await (await chrome.person({ viewport, deviceScaleFactor: viewport.width > 1500 ? 1 : name === 'live-board' || name === 'golfer-2' ? 2 : 1.5, bypassCSP: true })).newPage();
-    await page.goto(`${app.url}/${path}`);
-    await page.locator('.mark, .sheet-row, .panel, .card').first().waitFor();
+    if (name === 'counter-card') await asSite(page, app.url);
+    await page.goto(`${name === 'counter-card' ? SITE : app.url}/${path}`);
+    await page.locator('.mark, .sheet-row, .panel, .card, .consent').first().waitFor();
     await act?.(page);
+    await page.addStyleTag({ content: '.demo { display: none !important; }' }); // the strip of the demo is not part of the product
     await page.waitForTimeout(700);
     await save(page, name, part ? await page.locator(part).screenshot() : await page.screenshot());
   }));
 
   await Promise.all(DRAWN.filter(([name]) => !only.length || only.includes(name)).map(async ([name, draw, part]) => {
-    const page = await (await chrome.person({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: name === 'preview' ? 1 : name === 'hero' ? 2 : 1.5, bypassCSP: true })).newPage();
+    const page = await (await chrome.person({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: name === 'preview' || name === 'video-poster' ? 1 : name === 'hero' ? 2 : 1.5, bypassCSP: true })).newPage();
     await page.goto(`${app.url}/index.html`); // for the font
     await page.setContent(draw(), { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);
@@ -75,7 +81,7 @@ function shot(name) { return `data:image/webp;base64,${readFileSync(`${OUT}${nam
 
 /** Chrome also writes WebP, which is a quarter of the size. Not every chat program can read it. @param {Page} page @param {string} name @param {Buffer} png */
 async function save(page, name, png) {
-  const type = name === 'preview' ? 'jpeg' : 'webp';
+  const type = name === 'preview' || name === 'video-poster' ? 'jpeg' : 'webp';
   const address = await page.evaluate(async ([data, kind]) => {
     const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), canvas = document.createElement('canvas');
     canvas.width = picture.width; canvas.height = picture.height;

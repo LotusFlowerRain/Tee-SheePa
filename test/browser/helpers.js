@@ -31,6 +31,14 @@ async function start(script, options) {
 /** The app alone, the way GitHub Pages serves it. */
 export const startApp = () => start('scripts/serve.js', port => ({ args: [String(port)] }));
 
+/** The address of the public site. */
+export const SITE = 'https://lotusflowerrain.github.io/Tee-SheePa';
+/** Shows this app under the address of the public site, so that a code in a picture leads to a page that exists. @param {import('playwright-core').Page} page @param {string} url */
+export const asSite = (page, url) => page.route(`${SITE}/**`, async r => { await r.fulfill({ response: await r.fetch({ url: r.request().url().replace(SITE, url) }) }); });
+
+/** The app on a site with a shared server for many courses. */
+export const startShared = () => start('scripts/serve.js', port => ({ args: [String(port), '--shared'] }));
+
 /** The app with its server and an empty database. */
 export async function startServer() {
   const folder = mkdtempSync(join(tmpdir(), 'tee-sheepa-'));

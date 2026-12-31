@@ -29,7 +29,7 @@ for (const code of others) {
 }
 
 test('the sentences of the core and the server are found again', async () => {
-  const code = ['core/radio.js', 'core/teesheet.js', 'core/xlsx.js', 'core/backup.js', 'core/course.js', 'core/osm.js', 'server/app.js', 'server/http.js', 'server/phones.js', 'demo/day.js', 'app/main.js'].map(f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  const code = ['core/radio.js', 'core/teesheet.js', 'core/xlsx.js', 'core/backup.js', 'core/course.js', 'core/osm.js', 'server/app.js', 'server/http.js', 'server/host.js', 'server/phones.js', 'demo/day.js', 'app/main.js'].map(f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
   // The longest piece without a value has to be in the code, or the sentence was changed there.
   const gone = forms.filter(s => {
     const piece = s.split(/\{\w+\}/).flatMap(p => p.split(/[:,.?] /)).sort((a, b) => b.length - a.length)[0].replace(/[.?]$/, '').trim();

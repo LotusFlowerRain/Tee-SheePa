@@ -1,7 +1,9 @@
 /* The course map: quiet ground, loud groups. */
 .map { container-type: size; position: relative; overflow: hidden; min-width: 0; background: #eef1ed; height: 100%; min-height: 0; touch-action: pan-y; user-select: none; }
 .map.free { touch-action: none; }
-.map > svg { position: absolute; inset: 0; }
+.map > svg { position: absolute; inset: 0; transition: transform .4s var(--ease); }
+/* A finger is larger than a circle. This lies below all of them, so a hit on another group counts for that one. */
+.mark-near { fill: none; pointer-events: all; cursor: pointer; }
 .map .f { stroke: none; }
 .map .course { fill: #e6ece1; }
 .map .rough { fill: #dbe6d3; }
@@ -30,7 +32,8 @@
 /* A golfer's phone is a small dot, a group a circle. The colours are those of the states. */
 .mark, .phone-dot { --c: var(--ok); --t: var(--on-tone); cursor: pointer; outline: none; }
 .mark.warn, .phone-dot.warn { --c: var(--warn); --t: var(--on-warn); } .mark.bad, .phone-dot.bad { --c: var(--bad); } .mark.info, .phone-dot.info { --c: var(--info); }
-.phone-dot circle { fill: var(--c); stroke: #fff; stroke-width: 1.5; } .phone-dot .reach { fill-opacity: 0; stroke: none; } .phone-dot.on .reach { fill-opacity: .35; }
+.phone-dot circle { fill: var(--c); stroke: #fff; stroke-width: 1.5; } .phone-dot.loose { --c: var(--ink-2); } .phone-name { pointer-events: none; font-size: 12px; font-weight: 600; fill: var(--ink); stroke: var(--card); stroke-width: 3px; paint-order: stroke; }
+.phone-dot .reach { fill-opacity: 0; stroke: none; } .phone-dot.on .reach { fill-opacity: .35; }
 .mark circle { fill: var(--c); stroke: #fff; stroke-width: 2; }
 .mark text { text-anchor: middle; font-size: 12px; font-weight: 650; fill: var(--t); letter-spacing: -.02em; }
 .mark.guess > circle:not(.ring) { fill: #fff; stroke: var(--c); stroke-dasharray: 4 2.5; } .mark.guess text { fill: #18211d; }
@@ -75,6 +78,7 @@
 .map-rows h2 { padding: 13px 16px 11px; position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); z-index: 1; }
 .map-rows button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .map-rows button:hover { background: var(--hover); } .map-rows button.picked { background: var(--main-soft); }
+.map-rows .in { display: block; color: var(--ink); } .map-rows h2 + ul + h2 { border-top: 1px solid var(--line); }
 .map-rows b { font-weight: 600; display: block; line-height: 1.25; } .map-rows small { color: var(--ink-2); font-size: 13px; } .map-rows .end { display: grid; justify-items: end; gap: 2px; }
 .hole-no { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; background: var(--idle-soft); font-weight: 650; }
 /* Where the map has little room, the switch stands below it as well. */
@@ -84,5 +88,14 @@
   .map-key { grid-row: 3; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 760px) {
-  .map-page { grid-template-columns: 1fr; grid-template-rows: 58vh auto; height: auto; } .map-list { overflow: visible; border: 0; }
+  .work:has(> .page-map) { height: 100dvh; } .page-map { min-height: 0; }
+  .map-page { display: block; position: relative; overflow: hidden; } .map-stage { display: block; position: absolute; inset: 0 0 132px; } .map-tools { right: max(10px, env(safe-area-inset-right)); } .map.free .credit { bottom: 14px; right: env(safe-area-inset-right); } .map.free .compass { bottom: 42px; }
+  /* It is as high as it can be, and stands lower than that. What is below the edge of the screen cannot be reached, so the list ends above it. */
+  .map-sheet { position: absolute; inset: 20px 0 0; display: flex; flex-direction: column; background: var(--card); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 24px rgb(20 40 34 / .16); transform: translateY(calc(100% - 146px)); }
+  .map-sheet.ready { transition: transform .4s var(--ease); }
+  .map-grip { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 24px; padding: 18px var(--in-r) 8px var(--in-l); touch-action: none; cursor: grab; } .map-grip:not(:has(h2)) { padding-block: 14px 0; }
+  .map-lift { position: absolute; inset: 0 0 auto; height: 44px; border: 0; background: none; } .map-lift::before { content: ""; position: absolute; left: 50%; top: 7px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line-2); } .map-grip .choice { position: relative; }
+  .map-list { flex: 1; min-height: 0; border: 0; overscroll-behavior: contain; margin-bottom: var(--under, 0); } .map-list .dialog-head { gap: 12px; padding-block: 0 4px; } .map-list .dialog-body { padding-top: 10px; gap: 12px; }
+  .map-rows button { min-height: 64px; padding-inline: var(--in-l) var(--in-r); } .map-rows button:active { background: var(--hover); } .map-rows small { font-size: 14px; } .map-rows h2 { padding-inline: var(--in-l); }
+  .map-key { padding: 16px var(--in-r) 24px var(--in-l); gap: 10px 18px; font-size: 14px; border: 0; }
 }

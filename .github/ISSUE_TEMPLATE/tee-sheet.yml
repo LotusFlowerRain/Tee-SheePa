@@ -1,21 +1,21 @@
-name: My tee sheet was not read correctly
-description: Every program writes its tee sheet in another way. Show us yours.
+name: Tee sheet import problem
+description: Report a tee sheet that was not imported correctly. Formats differ between booking systems, so an example helps.
 labels: [tee sheet]
 body:
   - type: input
     id: system
     attributes:
-      label: Which program does the tee sheet come from?
+      label: Which booking system or program does the tee sheet come from?
       placeholder: foreUP, Club Caddie, Excel
     validations: { required: true }
   - type: textarea
     id: rows
     attributes:
-      label: The headings and two or three rows
-      description: Please replace all names, phone numbers and e-mail addresses with invented ones. Everybody can read this.
+      label: Column headings and two or three rows
+      description: This page is public. Please replace all names, phone numbers and email addresses with invented ones.
       render: text
     validations: { required: true }
   - type: textarea
     id: wrong
     attributes:
-      label: What went wrong?
+      label: What was imported incorrectly?

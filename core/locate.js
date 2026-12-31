@@ -38,7 +38,7 @@ const STEP = 20;
 const WHOLE = 1e6;
 /** Points less accurate than this say nothing about the hole. */
 const VAGUE = 50;
-/** Metres. Most phones and trackers are this good on an open fairway. */
+/** Metres. Most phones are this good on an open fairway. */
 const USUAL_ACCURACY = 8;
 /** Metres from every line of play at which a group is not on the course. */
 const FAR = 100;
@@ -162,7 +162,7 @@ export function around(line, at, holes) {
   return { at: at - SOONEST, point: null, w: whole([0, ...line.steps.map(s => Math.exp(-(((s.i + s.part - holes) / 3) ** 2)) + 1e-3), 0]) };
 }
 
-/** Before the first point: near the first tee, or not there yet. They may also have been handed the tracker on the way. @param {Line} line @param {Ms} at @returns {State} */
+/** Before the first point: near the first tee, or not there yet. They may also have checked in on the way. @param {Line} line @param {Ms} at @returns {State} */
 function beginning(line, at) {
   const first = line.steps.filter(s => s.i === 0).length;
   return { at, point: null, w: whole([1, ...line.steps.map(s => (s.i === 0 ? 1 / first : 1e-4)), 0]) };

@@ -11,7 +11,7 @@ export default [
   // core/radio.js. The first part says who was meant.
   'cart {cart}', 'Cart {cart}', 'the tee time {time}', 'The tee time {time}', 'the name "{name}"', 'The name "{name}"',
   'There is no hole {hole} on this course.',
-  'Type a cart, a tee time or a name, and then the hole, for example "14 7 green".',
+  'Enter a cart, tee time or name, then the hole, for example "14 7 green".',
   'No group today has {who}.',
   '{n} groups fit {who}. Which one is it?',
   '{who}: this group does not play hole {hole}.',
@@ -70,8 +70,8 @@ export default [
   '"{zone}" is not a time zone.',
   '{what} is missing.',
   '{what} must be between {low} and {high}.',
-  'The course name', 'Minutes between tee times', 'The goal with carts', 'The goal for walkers',
-  'Minutes before a group is watched', 'Minutes before a visit', 'Days to keep names',
+  'The course name', 'Tee time interval, minutes', 'Time par with carts', 'Time par for walkers',
+  'Watch threshold', 'Out of position threshold', 'Days to keep names',
   'Hole {hole}: the label', 'Hole {hole}: par', 'Hole {hole}: length', 'Hole {hole}: minutes', 'Hole {hole}: minutes between groups',
 
   // core/osm.js
@@ -102,27 +102,32 @@ export default [
   'The pars add up to {sum}, but the map says par {par}. Please check them.',
 
   // server/app.js
-  'This link no longer works. Ask the manager for a new one.',
+  'This link is no longer valid. Ask your manager for a new one.',
   'Too many tries from this address. Wait ten minutes and try again.',
   'The server could not do this. Try again in a minute.',
   'There is nothing at this address.',
-  'Your link does not allow this. Ask the manager.',
+  'Your access link does not permit this. Ask your manager.',
   'The connection was lost. Try again.',
   'This is too large. The limit is {n} MB.',
-  'This server already belongs to somebody. Ask them for a link.',
-  'A marshal cannot change this. Ask the pro shop.',
-  'Only the pro shop can undo what somebody else wrote.',
+  'This server already has a manager. Ask for an access link.',
+  'Marshals cannot change this. Contact the golf shop.',
+  'Only the golf shop can undo entries made by others.',
+  'This day is too far away.',
   'The log of this day is full.',
-  'Somebody else changed the course at the same time. Look at their version and try again.',
+  'The course was changed by another user. Review the current version and try again.',
   'This link was already deleted.',
-  'This is the last manager link. Make another one first.',
-  'A tracker id may have letters, digits, "-" and "_", 40 at most.',
+  'This is the last manager link. Create another one first.',
   'There is nothing to back up yet. Set up the course first.',
 
+  // server/host.js
+  'Too many new courses at the moment. Try again in an hour.',
+  'This course is not on the server any more.',
+
   // server/phones.js
-  'This code is not valid any more. Ask in the pro shop.',
-  'The pro shop has no map of this course yet.',
+  'This code is no longer valid. Ask at the golf shop.',
+  'This course does not have a map yet.',
   'This group is not on the course today, or its round is over.',
-  'All phones of this group are connected already.',
+  'All phones for this group are already connected.',
+  'This phone is no longer connected.',
   'Your round is over. Your position is deleted.',
 ];

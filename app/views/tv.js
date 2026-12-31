@@ -22,20 +22,20 @@ export function TvView({ board, course, store, sub, app }) {
   const next = board.groups.filter(v => v.state === 'booked' || v.state === 'late').slice(0, staff ? 5 : 7);
   const full = out.filter(v => v.path.length === course.routes[0].holes.length);
   const round = full.reduce((s, v) => s + (v.finishAt - v.startAt) / 60000, 0) / (full.length || 1);
-  const pace = staff && full.length ? t('A round takes about {time} right now', { time: span(round) }) : '';
+  const pace = staff && full.length ? t('Current round time about {time}', { time: span(round) }) : '';
   const started = board.groups.some(v => v.group.startedAt !== null);
   const wide = useMedia('(min-width: 1600px)');
   return html`
     <div class=${cx('tv', staff && 'staff', !mapped && 'no-map')}>
       <header>${course.brand?.logo && html`<img src=${course.brand.logo} alt="" />`}<h1>${course.name}</h1>
-        <p>${board.hold ? html`<strong class="stop">${board.hold.reason ? t('{name}: {value}', { name: t('Play is stopped'), value: said(board.hold.reason) }) : t('Play is stopped')}</strong>` : pace}</p>
+        <p>${board.hold ? html`<strong class="stop">${board.hold.reason ? t('{name}: {value}', { name: t('Play is suspended'), value: said(board.hold.reason) }) : t('Play is suspended')}</strong>` : pace}</p>
         <time>${clock(board.now, course.tz, true)}</time><button class="btn small quiet" type="button" onClick=${() => app.go('live')}>${t('Close')}</button></header>
       ${mapped && html`<section class="tv-map"><${CourseMap} board=${board} course=${course} live=${store.live} phones=${staff ? store.phones : []} onPick=${() => {}} photo=${photo} names=${staff} plain=${!staff} big=${wide ? (staff ? 1.35 : 1.7) : 1} /></section>`}
       <section class="tv-next">
-        ${!staff && html`<dl class="tv-today">${full.length > 0 && html`<div><dt>${t('A round today')}</dt><dd>${span(Math.round(round / 5) * 5)}</dd>${round - course.goal.cart > NOTICEABLE && html`<p>${t('A little longer than usual')}</p>`}</div>`}
+        ${!staff && html`<dl class="tv-today">${full.length > 0 && html`<div><dt>${t('A round today')}</dt><dd>${span(Math.round(round / 5) * 5)}</dd>${round - course.goal.cart > NOTICEABLE && html`<p>${t('Slightly longer than usual')}</p>`}</div>`}
           ${next.length > 0 && (board.teeLate >= 3 || started) && html`<div class="less"><dt>${t('First tee')}</dt><dd>${board.teeLate >= 3 ? t('{m} min late', { m: Math.round(board.teeLate) }) : t('On time')}</dd></div>`}</dl>`}
         <h2>${t('Next on the tee')}</h2>
-        ${next.length ? html`<ul>${next.map(v => html`<li key=${v.id}><time>${clock(v.group.tee, course.tz, !staff)}</time><span>${staff ? nameOf(v) : n(v.group.size, '1 player', '{n} players')}</span>${staff && v.state === 'late' && html`<${Chip} tone="warn">${stateOf(v, board).text}<//>`}</li>`)}</ul>` : html`<p>${t('Nobody else is booked today.')}</p>`}
+        ${next.length ? html`<ul>${next.map(v => html`<li key=${v.id}><time>${clock(v.group.tee, course.tz, !staff)}</time><span>${staff ? nameOf(v) : n(v.group.size, '1 player', '{n} players')}</span>${staff && v.state === 'late' && html`<${Chip} tone="warn">${stateOf(v, board).text}<//>`}</li>`)}</ul>` : html`<p>${t('No further bookings today.')}</p>`}
       </section>
       ${staff && html`<${StaffTable} board=${board} course=${course} out=${out} />`}
     </div>`;

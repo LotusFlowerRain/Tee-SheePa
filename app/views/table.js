@@ -35,7 +35,7 @@ export function PaceTable({ board, course, groups, onPick, names = true }) {
     <table class="pace">
       <thead><tr>
         <th class="tee" scope="col">${t('Tee|time')}</th><th class="who" scope="col">${t('Group')}</th><th class="carts" scope="col">${t('Carts')}</th><th class="state" scope="col">${t('Status')}</th>
-        ${columns.map((c, k) => html`<th scope="col" class=${cx('h', k > 0 && k % 9 === 0 && 'turn', calls.has(c.hole) && 'hot')} title=${t('Hole {hole}, par {par}, goal {m} minutes', { hole: course.holes[c.hole].label, par: course.holes[c.hole].par, m: Math.round(course.holes[c.hole].mins) })}>
+        ${columns.map((c, k) => html`<th scope="col" class=${cx('h', k > 0 && k % 9 === 0 && 'turn', calls.has(c.hole) && 'hot')} title=${t('Hole {hole}, par {par}, time par {m} minutes', { hole: course.holes[c.hole].label, par: course.holes[c.hole].par, m: Math.round(course.holes[c.hole].mins) })}>
           <b>${course.holes[c.hole].label}</b><i>${Math.round(course.holes[c.hole].mins)}</i></th>`)}
         <th scope="col" class="num">${t('Over')}</th><th scope="col" class="num end">${t('Finish|time')}</th>
       </tr></thead>
@@ -57,8 +57,8 @@ function Row({ v, board, columns, keyOf, course, onPick, names }) {
     if (i === here) return html`<td class=${cx('h', turn)} title=${t('On this hole for {m} minutes. {trust}', { m: Math.round(v.onHole), trust: trustText(v) })}><span class=${cx('here', tone, v.trust === 'guess' && 'guess')}>${Math.round(v.onHole)}</span></td>`;
     const h = v.times[i];
     if (!h) return html`<td class=${cx('h', turn, i > here && i <= openTo && 'open')}></td>`;
-    const title = t('Hole {hole}: {mins} minutes, {over} against the goal', { hole: course.holes[c.hole].label, mins: Math.round(h.mins), over: signed(h.over) })
-      + (h.held >= 2 ? t(', {held} of it waiting', { held: Math.round(h.held) }) : '') + (h.known ? '' : t(', estimated'));
+    const title = t('Hole {hole}: {mins} minutes, {over} against time par', { hole: course.holes[c.hole].label, mins: Math.round(h.mins), over: signed(h.over) })
+      + (h.held >= 2 ? t(', {held} of it held up', { held: Math.round(h.held) }) : '') + (h.known ? '' : t(', estimated'));
     return html`<td class=${cx('h', turn)} title=${title}><span class=${cx('m', lossOf(h), !h.known && 'est')}>${Math.round(h.mins)}</span></td>`;
   });
   return html`
@@ -75,11 +75,11 @@ function Row({ v, board, columns, keyOf, course, onPick, names }) {
 }
 
 export const TableKey = () => html`
-  <ul class="pace-key" aria-label=${t('What the colours mean')}>
+  <ul class="pace-key" aria-label=${t('Legend')}>
     <li><span class="m own1">16</span>${t('Slow play, 3 minutes or more')}</li>
     <li><span class="m own2">22</span>${t('7 or more')}</li>
-    <li><span class="m wait">19</span>${t('Waited for the group in front')}</li>
-    <li><span class="here ok">4</span>${t('On this hole now, minutes so far')}</li>
+    <li><span class="m wait">19</span>${t('Held up by group ahead')}</li>
+    <li><span class="here ok">4</span>${t('Currently on this hole, elapsed minutes')}</li>
     <li><span class="here ok guess">4</span>${t('Estimated position')}</li>
-    <li><span class="open-key"></span>${t('Open hole in front of them')}</li>
+    <li><span class="open-key"></span>${t('Open hole ahead')}</li>
   </ul>`;

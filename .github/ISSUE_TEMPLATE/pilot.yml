@@ -1,0 +1,23 @@
+name: Pilot course or operator feedback
+description: For golf course managers, head professionals and superintendents. No technical knowledge needed.
+labels: [pilot]
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. To reply privately, write to lizeyu@stanford.edu. Please leave out phone numbers, golfer names and anything your course does not want online.
+  - type: input
+    id: course
+    attributes: { label: Course and number of holes, placeholder: "Example Golf Club, 18 holes" }
+  - type: textarea
+    id: backup
+    attributes: { label: When and where does play back up?, placeholder: "Weekend mornings, usually from the 4th tee, a par 3" }
+  - type: textarea
+    id: today
+    attributes: { label: How does your staff find the group causing the delay today? }
+  - type: textarea
+    id: feedback
+    attributes: { label: What would you need to see before trying this, or why would it not work at your course? }
+    validations: { required: true }
+  - type: dropdown
+    id: pilot
+    attributes: { label: Would you consider a pilot?, options: ["Yes", "Maybe, I have questions", "No, only feedback"] }

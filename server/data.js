@@ -24,13 +24,14 @@ import { eraseNames } from '../core/day.js';
 /** `seq` counts the events of the day, `gen` counts how often its log was replaced. @typedef {{gen: number, seq: number, groups: number, named: boolean}} DayInfo */
 /** What following a group needs between two positions, see server/follow.js. @typedef {import('./follow.js').Job} Job */
 /**
- * The phone of a golfer for one round. Only the hash of its key is kept. The last four never get into the
- * database: when it was heard, where it is, since when it has been about there, and whether it was seen
- * together with the first phone of its group.
- * @typedef {{hash: string, id: string, group: string, joined: number, start: number, until: number, at: number|null, point: LonLat|null, still: {at: number, point: LonLat}|null, known: boolean}} Phone
+ * The phone of a golfer for one round. Only the hash of its key is kept. `number` is what the phone shows until
+ * the pro shop has said whose it is, and `group` is null until then. The last four never get into the
+ * database: when it was heard, where it is, since when it has been about there, and whether it belongs to
+ * the first phone of its group: the pro shop has said so, or they were seen together. Neither do `denied`, when the
+ * golfer has not allowed the location, and `from`, the address it checked in from, against jokes with the public code.
+ * @typedef {{hash: string, id: string, number: number, name: string, group: string|null, joined: number, start: number, until: number, at: number|null, point: LonLat|null, still: {at: number, point: LonLat}|null, known: boolean, denied?: boolean, from?: string}} Phone
  */
-/** What the phones of one group say together. `lead` is the one that is followed, `due` when their round should be over. @typedef {{group: string, lead: string|null, heardAt: number|null, due: number, fix: LiveFix|null, job: Job|null}} Party */
-/** @typedef {{id: string, label: string, heardAt: number|null, battery: number|null, charging: boolean|null, group: string|null, fix: LiveFix|null, job: Job|null}} Tracker */
+/** What the phones of one group say together. `lead` is the one that is followed, `due` when their round should be over, and `wrote` what each of them has put into the log. @typedef {{group: string, lead: string|null, heardAt: number|null, due: number, fix: LiveFix|null, job: Job|null, wrote: {event: string, phone: string|null}[]}} Party */
 
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value) WITHOUT ROWID',
@@ -39,8 +40,10 @@ const TABLES = [
   // `link` says who wrote the event. A marshal may only undo their own.
   'CREATE TABLE IF NOT EXISTS event (day TEXT, seq INTEGER, id TEXT, link TEXT, body TEXT, PRIMARY KEY (day, seq)) WITHOUT ROWID',
   'CREATE UNIQUE INDEX IF NOT EXISTS event_id ON event (day, id)',
-  'CREATE TABLE IF NOT EXISTS tracker (id TEXT PRIMARY KEY, label TEXT, heard_at INTEGER, battery REAL, charging INTEGER, grp TEXT, fix TEXT, job TEXT) WITHOUT ROWID',
-  'CREATE TABLE IF NOT EXISTS phone (hash TEXT PRIMARY KEY, id TEXT, grp TEXT, joined INTEGER, start INTEGER, until INTEGER) WITHOUT ROWID',
+  'CREATE TABLE IF NOT EXISTS golfer (hash TEXT PRIMARY KEY, id TEXT, number INTEGER, name TEXT, grp TEXT, joined INTEGER, start INTEGER, until INTEGER) WITHOUT ROWID',
+  // From version 1.0. What was in them lasted for a round at most.
+  'DROP TABLE IF EXISTS tracker',
+  'DROP TABLE IF EXISTS phone',
 ];
 
 const parsed = (/** @type {string|null} */ text) => (text === null ? null : JSON.parse(text));
@@ -48,11 +51,13 @@ const written = (/** @type {unknown} */ value) => (value === null ? null : JSON.
 
 export class Data {
   #sql;
+  /** The course is on the shared server, see server/host.js. */
+  hosted = false;
+  /** Where phones are is only known since then. */
+  startedAt = 0;
   /** The course is large and rarely changes, so it is read once. @type {{course: Course|null, rev: number}|null} */
   #course = null;
-  /** Every question from a screen and every position needs all trackers and phones, and Cloudflare counts the rows. So they are read once as well. @type {Map<string, Tracker>|null} */
-  #trackers = null;
-  /** By the hash of their key. @type {Map<string, Phone>|null} */
+  /** By the hash of their key. Every question from a screen and every position needs all of them, and Cloudflare counts the rows. So they are read once as well. @type {Map<string, Phone>|null} */
   #phones = null;
   /** What the phones of a group say together, by group. @type {Map<string, Party>} */
   #parties = new Map();
@@ -69,7 +74,7 @@ export class Data {
   transaction(fn) {
     const phones = this.#phones && new Map(this.#phones), parties = new Map(this.#parties);
     try { return this.#sql.transaction(fn); } catch (error) {
-      this.#course = this.#trackers = this.stops = null;
+      this.#course = this.stops = null;
       this.#phones = phones;
       this.#parties = parties;
       throw error;
@@ -166,38 +171,13 @@ export class Data {
     this.#saveDay(day, { gen: d.gen + 1, seq: 0, groups: 0, named: false });
   }
 
-  // Trackers
-
-  /** @param {any} r @returns {Tracker} */
-  #tracker = r => ({
-    id: r.id, label: r.label, heardAt: r.heard_at, battery: r.battery, charging: r.charging === null ? null : r.charging === 1,
-    group: r.grp, fix: parsed(r.fix), job: parsed(r.job),
-  });
-  #allTrackers() { return this.#trackers ??= new Map(this.#sql.all('SELECT * FROM tracker').map(r => [r.id, this.#tracker(r)])); }
-  trackers() { return [...this.#allTrackers().values()].sort((a, b) => order(a.label, b.label) || order(a.id, b.id)); }
-  /** @param {string} id */
-  tracker(id) { return this.#allTrackers().get(id) ?? null; }
-  /** @param {Tracker} t */
-  saveTracker(t) {
-    this.#sql.run(
-      'INSERT INTO tracker VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET label = excluded.label, heard_at = excluded.heard_at, battery = excluded.battery, charging = excluded.charging, grp = excluded.grp, fix = excluded.fix, job = excluded.job',
-      t.id, t.label, t.heardAt, t.battery, t.charging === null ? null : Number(t.charging), t.group, written(t.fix), written(t.job),
-    );
-    this.#allTrackers().set(t.id, t); // after it is written, or a full disk would leave the two out of step
-  }
-  /** @param {string} id */
-  deleteTracker(id) {
-    this.#sql.run('DELETE FROM tracker WHERE id = ?', id);
-    this.#allTrackers().delete(id);
-  }
-
-  // Phones of golfers. The database knows which phone belongs to which group, and until
+  // Phones of golfers. The database knows whose phone it is, its group, and until
   // when. Where a phone is stays in memory: a position gets onto no disk, into no daily
   // copy and into no history of the host. After a restart the phones simply say it again.
 
   /** @returns {Map<string, Phone>} */
   #allPhones() {
-    return this.#phones ??= new Map(this.#sql.all('SELECT * FROM phone').map(r => [r.hash, { hash: r.hash, id: r.id, group: r.grp, joined: r.joined, start: r.start, until: r.until, at: null, point: null, still: null, known: false }]));
+    return this.#phones ??= new Map(this.#sql.all('SELECT * FROM golfer').map(r => [r.hash, { hash: r.hash, id: r.id, number: r.number, name: r.name, group: r.grp, joined: r.joined, start: r.start, until: r.until, at: null, point: null, still: null, known: false }]));
   }
   phones() { return [...this.#allPhones().values()].sort((a, b) => order(a.id, b.id)); }
   /** @param {string} hash */
@@ -205,12 +185,14 @@ export class Data {
   /** @param {Phone} p */
   savePhone(p) {
     const old = this.phoneByHash(p.hash);
-    if (old?.until !== p.until || old.start !== p.start) this.#sql.run('INSERT INTO phone VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET start = excluded.start, until = excluded.until', p.hash, p.id, p.group, p.joined, p.start, p.until);
+    if (old?.until !== p.until || old.start !== p.start || old.group !== p.group || old.name !== p.name) {
+      this.#sql.run('INSERT INTO golfer VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name, grp = excluded.grp, start = excluded.start, until = excluded.until', p.hash, p.id, p.number, p.name, p.group, p.joined, p.start, p.until);
+    }
     this.#allPhones().set(p.hash, p);
   }
   /** @param {string} hash */
   deletePhone(hash) {
-    this.#sql.run('DELETE FROM phone WHERE hash = ?', hash);
+    this.#sql.run('DELETE FROM golfer WHERE hash = ?', hash);
     this.#allPhones().delete(hash);
   }
 
@@ -225,6 +207,30 @@ export class Data {
     this.#parties.delete(group);
     for (const p of this.phones()) if (p.group === group) this.deletePhone(p.hash);
   }
+
+  /** All of them, with their names. */
+  forgetPhones() {
+    this.#sql.run('DELETE FROM golfer');
+    this.#phones = null;
+    this.#parties.clear();
+  }
+
+  // The pro shop wants to hear at once that somebody has checked in. Its screen leaves a
+  // question open, and gets the answer as soon as the bell rings.
+
+  /** Counts on from the start of the server, so that a screen notices when there was a new one. */
+  rung = Date.now();
+  /** @type {Set<() => void>} */
+  #ears = new Set();
+  ring() { this.rung++; for (const ear of this.#ears) ear(); }
+  /** Until the bell rings, or for so many milliseconds. @param {number} most @returns {Promise<void>} */
+  listen(most) {
+    return new Promise(done => {
+      const end = () => { clearTimeout(timer); this.#ears.delete(end); done(); };
+      const timer = setTimeout(end, most);
+      this.#ears.add(end);
+    });
+  }
 }
 
 /** @param {string} a @param {string} b */
@@ -233,5 +239,5 @@ const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** @param {DayEvent} e */
 function hasName(e) {
   const booking = e.type === 'group.add' ? e : e.type === 'group.edit' ? e.patch : null;
-  return Boolean(booking?.name || booking?.note);
+  return Boolean(booking?.name || booking?.note || booking?.players);
 }

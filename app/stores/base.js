@@ -7,7 +7,7 @@ import { dayKey } from '../../core/time.js';
 /** @typedef {import('../../core/types.d.ts').Course} Course */
 /** @typedef {import('../../core/types.d.ts').DayEvent} DayEvent */
 /** @typedef {import('../../core/types.d.ts').LiveFix} LiveFix */
-/** @typedef {import('../../core/types.d.ts').TrackerInfo} TrackerInfo */
+/** @typedef {import('../../core/types.d.ts').PhoneDot} PhoneDot */
 /** @typedef {'manager'|'shop'|'marshal'|'display'} Role */
 
 /** An event as a screen writes it. The store adds the id, the time and the author. @typedef {{type: DayEvent['type'], at?: number} & Record<string, any>} NewEvent */
@@ -27,9 +27,7 @@ export class Store {
   events = [];
   /** @type {Record<string, LiveFix>} */
   live = {};
-  /** The course's own devices. @type {TrackerInfo[]} */
-  trackers = [];
-  /** Golfers who share the position of their own phone for this round. @type {import('../../core/types.d.ts').PhoneDot[]} */
+  /** Golfers who have checked in with their own phone for this round. @type {PhoneDot[]} */
   phones = [];
   /** What the header says about saving: all is well, waiting for a connection, or a problem in words. `short` is for a phone. @type {{state: 'ok'|'waiting'|'problem', text: string, short?: string}} */
   health = { state: 'ok', text: '' };
@@ -59,6 +57,15 @@ export class Store {
   }
   /** @param {string} id */
   undo(id) { this.record({ type: 'undo', ref: id }); }
+
+  /** What the code for the counter opens. Null while checking in is switched off, undefined while that is not known. @type {string|null|undefined} */
+  code = undefined;
+  /** Phones that have checked in and wait for a name, the first one first. */
+  get waiting() { return this.phones.filter(p => p.group === null).sort((a, b) => a.joined - b.joined); }
+  /** Say whose phone it is, and with which group they play. Throws a sentence when that does not work. @param {string} _id @param {{group: string, name: string}} _to @returns {Promise<void>} */
+  async placePhone(_id, _to) {}
+  /** Disconnect one phone. @param {string} _id @returns {Promise<void>} */
+  async dropPhone(_id) {}
 
   /** Something would be lost if the window were closed now. */
   get atRisk() { return false; }

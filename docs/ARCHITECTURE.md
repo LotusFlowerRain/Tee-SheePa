@@ -4,18 +4,19 @@ Tee-SheePa has no build step. The files in this repository are the program: open
 
 ```
 index.html          the page for the course
-round.html          the page for golfers who share their phone
+round.html          the page for golfers who check in with their phone
 app/                everything on the screen
   main.js             the frame: sidebar, top bar, which screen is open
   app.js              what belongs to the device: language, theme, which store is open
-  round.js, walk.js   the page for golfers: consent, distance to the green, what is sent
+  round.js, walk.js   the page for golfers: check-in, yardage to the green, what is sent
+  host.js             where the shared server is, when this site has one
   logo.js             finds the logo and the color on the website of the course
-  views/              one file per screen
+  views/              one file per screen. hero.js is the pace alert on the whole screen of a phone, checkin.js has the counter code and the check-in card, online.js puts a board online
   stores/             where the data is: demo, this browser, or a server
   ui.js               the few parts every screen is made of
-  words.js            sentences that explain the numbers
+  words.js            sentences that explain the numbers, and the names of golfers for groups without one
   lang.js, lang/      translations
-  styles/             plain CSS, colours and sizes are variables in base.css
+  styles/             plain CSS, colors and sizes are variables in base.css
   vendor/             Preact and htm, the only libraries, unchanged
 core/               the thinking, without a screen: runs in the browser, in Node and at Cloudflare
   types.d.ts          the shapes of all data, start here
@@ -28,6 +29,11 @@ core/               the thinking, without a screen: runs in the browser, in Node
   osm.js, library.js, sketch.js   real course maps
   world.js            a simulated golf course, for the demo and the tests
 server/             the optional server, one core with two adapters
+  app.js, data.js     the requests and the tables
+  phones.js, follow.js   golfers who check in, and the groups they belong to
+  node.js, worker.js  the adapters, for any computer and for Cloudflare
+  host.js             the shared server for many courses
+scripts/            tools for working on the app: serve.js, shared.js, simulate.js and others
 demo/               the demo on the real Stanford Golf Course
 courses/            holes of 15,000 courses, from OpenStreetMap
 sw.js               keeps the app on the device
@@ -50,13 +56,13 @@ That one decision gives us four things:
 flowchart LR
   A[Tee sheet] --> L[(List of events)]
   B[Marshal's notes] --> L
-  C[Starter and shop] --> L
-  T[Trackers and golfers' phones] --> F[core/locate.js: which hole?]
+  C[Starter and golf shop] --> L
+  T[Golfers' phones] --> F[core/locate.js: which hole?]
   F -->|hole reached| L
   F -->|latest position, not in the list| Q
   L --> D[core/day.js: the state of the day]
   D --> Q[core/queue.js: play everybody forward]
-  Q --> P[core/pace.js: who waits, who is slow, where would a visit help?]
+  Q --> P[core/pace.js: who is held up, who is out of position, where to dispatch a marshal?]
   P --> S[Screens]
 ```
 
@@ -70,15 +76,19 @@ Every screen reads from a store and writes with `store.record(event)`. It does n
 |---|---|---|
 | `DemoStore` | trying it out | in memory, with its own clock |
 | `LocalStore` | one computer in the shop | in IndexedDB, all windows stay in step, with a backup file |
-| `ServerStore` | several devices | on your server. Asks for news every 15 seconds. What was recorded waits in an outbox until the server has it |
+| `ServerStore` | several devices, and golfers who check in | on your server or the shared one. Asks for news every 15 seconds. What was recorded waits in an outbox until the server has it |
 
 Asking every 15 seconds sounds old-fashioned next to a live connection. It works through every network and proxy, survives a phone that sleeps, and fits into the free plan of the host.
 
+Only one thing cannot wait 15 seconds: a golfer who stands at the counter. So the screens of the golf shop leave one more question open, the bell, and the server answers it when somebody checks in. An open question keeps a course awake at the host, and on the shared server that is what costs. So while nobody is out with a phone, the shared server answers at once and says when to ask again: after 4 seconds, or a minute at night.
+
 ## The server
 
-One course, one small database, no dependencies. [server/app.js](../server/app.js) is a function from a request to a response and knows nothing about where it runs. [server/follow.js](../server/follow.js) follows groups by their trackers and phones, [server/phones.js](../server/phones.js) looks after the phones of golfers. [server/node.js](../server/node.js) runs it with Node and SQLite, [server/worker.js](../server/worker.js) in a Durable Object at Cloudflare. The requests are in [docs/api.md](api.md).
+One course, one small database, no dependencies. [server/app.js](../server/app.js) is a function from a request to a response and knows nothing about where it runs. [server/follow.js](../server/follow.js) follows groups by their phones, [server/phones.js](../server/phones.js) lets golfers check in and out. [server/node.js](../server/node.js) runs it with Node and SQLite, [server/worker.js](../server/worker.js) in a Durable Object at Cloudflare. The requests are in [docs/api.md](api.md).
 
-People get a link with a random key after the `#`. The server stores only a hash of it. There are no passwords and no accounts. A golfer's phone gets a key that can only say where it is, and that is gone with the round. Those positions stay in memory and are never written to the database.
+People get a link with a random key after the `#`. The server stores only a hash of it. There are no passwords and no accounts. A golfer's phone gets a key that opens nothing but its own round, and that is gone with the round. Those positions stay in memory and are never written to the database. The name of the golfer is in the database until the round is over, and never in the log: `withGolfers()` in [app/words.js](../app/words.js) puts it on the screen for a group without a name.
+
+**The shared server** is the same program many times. [server/host.js](../server/host.js) looks at the address, `/c/<id>/api/...`, and sends the request to the course with that id. Each course is a Durable Object with its own database, and cannot see the others. The code behind it only knows that it is a guest there: it takes smaller backups and fewer days, and lets the bell rest while nobody is out with a phone. The pages come from the site as always, and a line in `index.html` and `round.html` says where the server is ([app/host.js](../app/host.js)). [scripts/shared.js](../scripts/shared.js) is the same in memory, for development and for the tests.
 
 ## Security
 
@@ -89,7 +99,7 @@ People get a link with a random key after the `#`. The server stores only a hash
 
 ## Maps
 
-Holes, greens and fairways come from OpenStreetMap. The app draws them itself, so there is no map service to pay for. The aerial photo comes from the US Geological Survey, which is why it exists only in the United States. The licence of the map data is not the licence of the program: see [courses/README.md](../courses/README.md) and [demo/README.md](../demo/README.md).
+Holes, greens and fairways come from OpenStreetMap. The app draws them itself, so there is no map service to pay for. The aerial photo comes from the US Geological Survey, which is why it exists only in the United States. The license of the map data is not the license of the program: see [courses/README.md](../courses/README.md) and [demo/README.md](../demo/README.md).
 
 ## Choices we would make again
 

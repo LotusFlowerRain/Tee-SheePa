@@ -1,23 +1,41 @@
-/* The page for golfers: large, few words, readable in the sun. */
+/* The page for golfers: large, few words, readable in the sun. One number fills the screen: first the one to say
+   at the counter, then the way to the green. Text is 14, 16 and 21 px, as on every phone, see base.css. */
+:root { --in-l: max(16px, env(safe-area-inset-left)); --in-r: max(16px, env(safe-area-inset-right)); --head: calc(66px + env(safe-area-inset-top)); }
 body { background: var(--page); }
 @supports (color: oklch(from red l c h)) { .tint { --side: oklch(from var(--brand) .28 min(c, .07) h); } }
 .tint { --brand: #175e54; }
-.round { min-height: 100dvh; display: flex; flex-direction: column; font-size: 17px; }
-.round header { background: var(--side); color: #fff; display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 18px 14px; font-size: 18px; }
-.round header img { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; } .round header span { margin-inline-start: auto; font-size: 14px; opacity: .8; }
-.round main { width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; }
-.round .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 18px; display: grid; gap: 14px; }
-.round h1 { font-size: 24px; line-height: 1.2; text-wrap: balance; } .round .btn { min-height: 48px; font-size: 17px; } .round .btn.big { min-height: 56px; font-size: 18px; } .round .btn.icon { width: 48px; }
-.round .center { text-align: center; } .round .small { font-size: 15px; }
+.round { min-height: 100dvh; display: flex; flex-direction: column; font-size: 16px; }
+.round header { background: var(--side); color: #fff; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) var(--in-r) 12px var(--in-l); font-size: 16px; }
+.round header img { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; } .round header span { margin-inline-start: auto; font-size: 14px; }
+/* Before the round the course says who it is. */
+@media (min-height: 740px) { .welcome { --head: calc(190px + env(safe-area-inset-top)); } .welcome header { position: relative; flex-direction: column; justify-content: center; gap: 12px; min-height: var(--head); font-size: 21px; text-align: center; } .round.welcome header img { width: 92px; height: 92px; } .welcome header span { position: absolute; right: var(--in-r); top: calc(14px + env(safe-area-inset-top)); } }
+.round main { width: 100%; max-width: 560px; margin: 0 auto; padding: 0 var(--in-r) calc(16px + env(safe-area-inset-bottom)) var(--in-l); display: grid; gap: 16px; align-content: start; }
+.round .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 16px; display: grid; gap: 14px; margin-top: 16px; }
+.round h1 { font-size: 21px; line-height: 1.2; text-wrap: balance; } .round .btn { min-height: 48px; } .round .btn.big { min-height: 58px; border-radius: 10px; } .round .btn.icon { width: 48px; }
+.round .center { text-align: center; } .round .small { font-size: 14px; }
 
-.times { display: grid; margin: 0 -18px -20px; } .times li { border-top: 1px solid var(--line); }
-.times button { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 0 18px; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; } .times b { font-size: 20px; } .times span { color: var(--ink-2); }
-.mine { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); } .mine b { color: var(--ink); font-size: 19px; } .mine .link { margin-inline-start: auto; color: var(--main); font-weight: 600; min-height: 32px; }
-.promises { display: grid; gap: 12px; } .promises li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; line-height: 1.35; } .promises svg { color: var(--main); margin-top: 2px; }
+.round .number { flex: 1; text-align: center; place-content: center; justify-items: center; gap: 8px; margin: 0; border: 0; background: none; padding: 20px 0 8px; } .round .number b { font-size: clamp(150px, 34svh - 40px, 250px); font-weight: 680; line-height: 1; letter-spacing: -.02em; color: var(--main); }
+.mine { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); } .mine b { color: var(--ink); font-size: 21px; } .mine .link { margin-inline-start: auto; color: var(--main); font-weight: 600; min-height: 32px; }
+.note.ready { background: var(--ok-soft); border-color: transparent; padding: 14px 18px; border-radius: 12px; } .elsewhere { text-align: center; } .elsewhere .link { color: var(--main); font-weight: 600; min-height: 44px; } .todo { list-style: decimal; padding-inline-start: 22px; display: grid; gap: 8px; }
+/* 16 px and more, or an iPhone zooms into the field. */
+.consent input { min-height: 54px; font-size: 16px; } .consent .label { font-size: 16px; }
+/* The button stands at the lower edge, where the thumb is, and what is shared stands right above it. */
+.consent { min-height: calc(100svh - var(--head)); display: flex; flex-direction: column; gap: 16px; padding-top: 22px; } .consent h1 { font-size: 25px; }
+.promises { display: grid; gap: 14px; margin-top: auto; } .promises li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; line-height: 1.35; } .promises svg { color: var(--ink-2); width: 20px; height: 20px; margin-top: 1px; }
+.fine summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-inline-start: 34px; color: var(--ink-2); font-weight: 600; cursor: pointer; list-style: none; } .fine summary::-webkit-details-marker { display: none; } .fine summary svg { transition: transform .25s var(--ease); } .fine[open] summary svg { transform: rotate(180deg); } .fine p { padding: 0 0 10px 34px; }
+.send { position: sticky; bottom: 0; display: grid; gap: 8px; padding: 6px 0 4px; background: var(--page); } .send p:last-child { line-height: 1.35; }
 
-.green .hole { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; } .green .hole p { color: var(--ink-2); }
-.far { display: grid; justify-items: center; text-align: center; color: var(--ink-2); } .far b { color: var(--ink); font-size: clamp(96px, 32vw, 148px); font-weight: 680; line-height: .95; letter-spacing: -.04em; } .far.none { padding: 34px 10px; }
-.green dl { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin: 0 -18px -20px; } .green dl div { display: flex; justify-content: center; align-items: baseline; gap: 10px; padding: 12px; } .green dl div + div { border-inline-start: 1px solid var(--line); } .green dt { color: var(--ink-2); } .green dd { font-size: 26px; font-weight: 650; }
-.state { display: grid; grid-template-columns: 12px 1fr; gap: 10px; align-items: baseline; font-weight: 600; } .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); } .state.warn i { background: var(--warn); } .state.quiet i { background: var(--ink-3); }
-.stopped { font-size: 20px; padding: 14px 18px; border-radius: 12px; }
+/* All of it in the first look: the hole, the way, and who sees it. The arrows are at the lower edge of the hole. */
+.now { display: flex; flex-direction: column; gap: 12px; min-height: calc(100svh - var(--head) - 28px); padding-top: 12px; } .now > .note { margin: 0; }
+.round .green { flex: 1; display: flex; flex-direction: column; margin: 0; padding: 16px 16px 20px; } .round .green[hidden] { display: none; }
+.green .hole { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; text-align: center; } .green .hole p { color: var(--ink-2); } .green .hole .btn { width: 52px; min-height: 52px; }
+.far { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; color: var(--ink-2); } .far b { color: var(--ink); font-size: clamp(120px, min(51vw, 44svh - 120px), 250px); font-weight: 680; line-height: .9; letter-spacing: -.05em; } .far.none { padding: 34px 10px; }
+.green dl { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin: 0 -18px -20px; } .green dl div { display: flex; justify-content: center; align-items: baseline; gap: 10px; padding: 12px; } .green dl div + div { border-inline-start: 1px solid var(--line); } .green dt { color: var(--ink-2); } .green dd { font-size: 21px; font-weight: 650; }
+/* At the counter the number of the phone is the one to look at. */
+.counter .green { flex: none; padding-block: 12px 16px; gap: 6px; } .counter .far b { font-size: 60px; } .counter .far.none { padding-block: 6px; } .counter .green dl { display: none; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .line .state { flex: 1; } .line .btn { flex: none; }
+.share { display: grid; gap: 14px; padding: 4px 0 8px; } .share .check { align-items: center; min-height: 44px; } .share .check > input { margin: 0; }
+.ask { display: grid; gap: 4px; }
+.state { display: grid; grid-template-columns: 12px 1fr; gap: 8px; align-items: baseline; font-size: 14px; color: var(--ink-2); line-height: 1.3; } .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); } .state.warn i { background: var(--warn); } .state.quiet i { background: var(--ink-3); }
+.stopped { font-size: 21px; padding: 14px 18px; border-radius: 12px; }
 .done { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok-ink); }

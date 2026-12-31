@@ -2,7 +2,7 @@
 // and which store is open.
 // @ts-check
 import { lang, useLanguage } from './lang.js';
-import { openStore } from './stores/open.js';
+import { onMoved, openStore } from './stores/open.js';
 import { request } from './stores/server.js';
 
 /** @typedef {import('./stores/base.js').Store} Store */
@@ -16,7 +16,7 @@ const write = (/** @type {string} */ k, /** @type {string} */ v) => { try { loca
 /**
  * What the server behind this page says about itself, null when there is none.
  * GitHub Pages never has one, so it is not even asked.
- * @returns {Promise<{claimed: boolean, course: string|null}|null>}
+ * @returns {Promise<{claimed: boolean, hosted?: boolean, course: string|null}|null>}
  */
 export async function askServer() {
   if (location.hostname.endsWith('.github.io')) return null;
@@ -37,8 +37,10 @@ export class AppControl {
     this.#paint();
     this.#dark.addEventListener('change', () => this.#paint());
     this.store = await openStore();
+    // The course went online in another window. What is entered here from now on belongs there as well.
+    onMoved(() => { if (this.store.kind === 'local') void this.reopen('live'); });
     // The address of somebody's server shows how to get in, not the demo.
-    if (this.store.kind === 'demo' && !/^#\/(demo|start)\b/.test(location.hash) && await askServer()) location.hash = '#/start';
+    if (this.store.kind === 'demo' && !/^#\/(demo|start)\b/.test(location.hash) && (await askServer())?.hosted === false) location.hash = '#/start';
   }
   get language() { return lang; }
   /** @param {string} code */

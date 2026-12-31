@@ -24,6 +24,7 @@ import { atTime, pad, parseClock } from './time.js';
  * @property {Mode|null} mode
  * @property {9|18|null} holes
  * @property {string} note
+ * @property {string} [players]  everybody, when the name leaves some of them out
  */
 /**
  * @typedef {object} Sheet
@@ -260,11 +261,20 @@ function surname(player) {
   return calm(words.slice(small >= 0 ? small : -1).join(' '));
 }
 
+/** @param {string[]} named */
+const surnames = named => [...new Set(named.map(n => surname(n).slice(0, LONGEST_NAME).trim()))].filter(Boolean);
+/** Everybody, when the name of the group leaves some of them out. A golfer who checks in is found by it. @param {string[]} players @param {string} label */
+function everybody(players, label) {
+  // Two of the same name are two people here.
+  const all = players.filter(p => !UNNAMED.test(p)).map(p => surname(p).slice(0, LONGEST_NAME).trim()).filter(Boolean);
+  return all.length > 1 && all.join(' / ') !== label ? all.join(', ').slice(0, 200) : '';
+}
+
 /** @param {string[]} players @param {number} size @param {boolean} known  the size stands in the sheet @param {Row} row  the first of the group */
 function labelFor(players, size, known, { team, apart }) {
   const named = players.filter(p => !UNNAMED.test(p));
   if ((team && !known && named.length) || (apart && named.length === 1)) return calm(named[0]).slice(0, LONGEST_NAME).trim();
-  const names = [...new Set(named.map(n => surname(n).slice(0, LONGEST_NAME).trim()))].filter(Boolean);
+  const names = surnames(named);
   if (!names.length) return '';
   // Not "Smith +3" as on many tee sheets: on a board about minutes that looks like three minutes over.
   return names.length === 2 && size === 2 ? names.join(' / ') : names[0];
@@ -325,7 +335,7 @@ function takeHints(text, row, free) {
 function takeCarts(text, row, howMany) {
   const s = text.trim();
   if (!s) return;
-  if (/^(0|no|none|w|walk\w*|push.*|pull.*|trolley)$/i.test(s)) { row.mode ??= 'walk'; return; }
+  if (/^(0|n|no|none|w|walk\w*|push.*|pull.*|trolley)$/i.test(s)) { row.mode ??= 'walk'; return; }
   row.mode = 'cart';
   if (howMany || /^(y|yes|x|r|rid\w+|carts?)$/i.test(s)) return;
   const numbers = s.match(/\b[a-z]{0,2}\d+[a-z]?\b/gi) ?? [s];
@@ -391,7 +401,7 @@ const HEADINGS = [
   ['notes', /^(reservation|booking)?(notes?|comments?|remarks?|details?)$/],
   ['last', /^(last|sur|family)name$|^last$/],
   ['first', /^(first|given)name$|^first$/],
-  ['name', /^(golfer|player|member|guest|customer)s?#?\d*$|^p\d$|^(full|res|reservation|booking|player|golfer|customer|guest|member)?names?$|^bookedby$/],
+  ['name', /^(golfer|player|member|guest|customer)s?#?\d*$|^p\d$|^(full|res|reservation|booking|player|golfer|customer|guest|member)?names?#?\d*$|^bookedby$/],
   ['team', /^(team|group)(name)?$|^title$/],
 ];
 
@@ -843,10 +853,11 @@ function collect(rows, blocks, sheet) {
     const short = nines.filter(n => n === 9).length;
     const notes = new Set(p.map(r => r.note).filter(Boolean));
     if (short && short < nines.length) notes.add(`${short} ${short === 1 ? 'plays' : 'play'} 9 holes`);
+    const name = labelFor(players, size, known, p[0]), others = everybody(players, name);
     /** @type {SheetGroup} */
     const group = {
       minute: Number(minute), hole, order,
-      name: labelFor(players, size, known, p[0]), size,
+      name, size, ...(others ? { players: others } : {}),
       carts: [...new Set(p.flatMap(r => r.carts.split(', ')).filter(Boolean))].join(', ').slice(0, 24).replace(/[, ]+$/, ''),
       mode: p.some(r => r.mode === 'cart') ? 'cart' : p.some(r => r.mode === 'walk') ? 'walk' : null,
       holes: nines.length ? (nines.includes(18) ? 18 : 9) : null,
@@ -912,7 +923,7 @@ export function toEvents(groups, course, dayKey, now) {
     tee: atTime(dayKey, g.minute, course.tz),
     name: g.name, size: fitSize(g.size), mode: g.mode ?? /** @type {Mode} */ ('cart'),
     ...routeFor(g, course),
-    carts: g.carts, note: g.note.slice(0, 200),
+    carts: g.carts, note: g.note.slice(0, 200), ...(g.players ? { players: g.players } : {}),
   }));
 }
 
@@ -968,6 +979,7 @@ export function compareSheet(groups, day, course, dayKey, now = 0) {
     const patch = {};
     if (s.name && plain(s.name) !== plain(g.name)) patch.name = s.name;
     if (fitSize(s.size) !== g.size) patch.size = fitSize(s.size);
+    if (s.name && (s.players ?? '') !== g.players) patch.players = s.players ?? '';
     if (s.carts && s.carts !== g.carts) patch.carts = s.carts;
     if (s.mode && s.mode !== g.mode) patch.mode = s.mode;
     if (s.note && !g.note) patch.note = s.note; // what staff wrote stays

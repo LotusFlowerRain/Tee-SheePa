@@ -24,7 +24,7 @@ export interface Hole {
   mins: number;
   /** Fewest minutes that must pass before the next group can start this hole. */
   gap: number;
-  /** Line of play from the tee to the green. Needed for the map and for trackers. */
+  /** Line of play from the tee to the green. Needed for the map and for golfers' phones. */
   line?: LonLat[];
 }
 
@@ -74,9 +74,8 @@ export interface Course {
   demo?: boolean;
 }
 
-/** How a position is known, best first. */
-/** phone: a golfer who shares the position of their own phone. */
-export type Source = 'tracker' | 'phone' | 'marshal' | 'shop';
+/** How a position is known, best first. phone: a golfer who shares the position of their own phone. */
+export type Source = 'phone' | 'marshal' | 'shop';
 
 export interface Sighting {
   at: Ms;
@@ -115,12 +114,15 @@ export interface Group {
   /** Cart numbers as the staff write them, "12, 14". Marshals know groups by their carts. */
   carts: string;
   note: string;
+  /** Everybody on the booking, "Adams, Baker, Cole", when the name only says one of them. */
+  players: string;
+  /** Who has checked in with a phone. Never in the log, see withGolfers() in app/words.js. */
+  golfers?: string[];
   status: 'booked' | 'finished' | 'left' | 'noshow';
   startedAt: Ms | null;
   finishedAt: Ms | null;
   seen: Sighting[];
   calls: CallNote[];
-  tracker: string | null;
 }
 
 export interface Hold {
@@ -145,8 +147,8 @@ export type DayEvent = {
   at: Ms;
   by?: string;
 } & (
-  | { type: 'group.add'; group: string; tee: Ms; name: string; size: number; mode: Mode; route: string; from?: number; carts?: string; note?: string }
-  | { type: 'group.edit'; group: string; patch: Partial<Pick<Group, 'tee' | 'name' | 'size' | 'mode' | 'route' | 'from' | 'carts' | 'note'>> }
+  | { type: 'group.add'; group: string; tee: Ms; name: string; size: number; mode: Mode; route: string; from?: number; carts?: string; note?: string; players?: string }
+  | { type: 'group.edit'; group: string; patch: Partial<Pick<Group, 'tee' | 'name' | 'size' | 'mode' | 'route' | 'from' | 'carts' | 'note' | 'players'>> }
   | { type: 'group.remove'; group: string }
   | { type: 'group.start'; group: string }
   | { type: 'group.finish'; group: string }
@@ -157,35 +159,39 @@ export type DayEvent = {
   | { type: 'call.sent'; group: string }
   | { type: 'call.visit'; group: string; outcome: VisitOutcome }
   | { type: 'call.snooze'; group: string; until: Ms }
-  | { type: 'tracker.give'; group: string; tracker: string }
-  | { type: 'tracker.take'; tracker: string }
   | { type: 'hold.start'; reason?: string }
   | { type: 'hold.end' }
   | { type: 'paths'; only: boolean }
   | { type: 'undo'; ref: string }
 );
 
-/** Latest reading from a tracker, kept out of the log. */
+/** Where the phones of a group say it is now, kept out of the log. */
 export interface LiveFix {
   at: Ms;
   i: number;
   part: number;
   point?: LonLat;
-  /** It comes from a golfer's own phone. */
-  phone?: boolean;
 }
 
 /** The phone of a golfer who shares its position for one round. Only the latest position is kept, null until there is one. */
 export interface PhoneDot {
   id: string;
-  group: string;
+  /** What the phone shows, until the pro shop has said whose it is. */
+  number: number;
+  /** What the golfer or the pro shop has typed. It can be empty. */
+  name: string;
+  /** null until the pro shop has said who they play with. */
+  group: string | null;
+  joined: Ms;
   at: Ms | null;
   point: LonLat | null;
+  /** The golfer has not allowed the location. */
+  denied?: boolean;
 }
 
-/** What a golfer's phone may know: their own round, no names and nothing about others. */
+/** What a golfer's phone may know: their own round, only their own name and nothing about others. */
 export interface Round {
-  /** Of the group. */
+  /** Of the group. Empty until the pro shop has said which one. */
   id: string;
   course: string;
   color: string;
@@ -209,40 +215,13 @@ export interface Round {
   /** In the order the group plays them. `green` is null when the map only has a line. */
   holes: { label: string; par: number; length: number | null; line?: LonLat[]; green: LonLat[] | null }[];
 }
-/** A group that golfers can say they are in. `hole` is where it starts. */
+/** A group that a phone can belong to. `hole` is where it starts. */
 export interface OpenTime {
   id: string;
   tee: Ms;
   size: number;
   hole: string;
   holes: number;
-}
-
-/** A device that reports positions. It belongs to the course, not to a golfer. */
-export interface TrackerInfo {
-  /** The name the device sends, for example "CART07" or an IMEI. */
-  id: string;
-  /** What people call it. */
-  label: string;
-  heardAt: Ms | null;
-  /** Percent. */
-  battery: number | null;
-  charging: boolean | null;
-  /** The group that carries it today. */
-  group: string | null;
-}
-
-/** One position sent by a device, whatever format it came in. */
-export interface Reading {
-  device: string;
-  /** Time on the device, or the time of arrival when the device clock is wrong. */
-  at: Ms;
-  /** null when the device only said that it is alive. */
-  point: LonLat | null;
-  /** Metres, when the device says so. */
-  accuracy: number | null;
-  battery: number | null;
-  charging: boolean | null;
 }
 
 export type GroupState =
@@ -282,8 +261,6 @@ export interface GroupView {
   /** Index into Course.holes of the hole they are on, or null when not on the course. */
   hole: number | null;
   trust: Trust;
-  /** The position comes from a golfer's own phone. */
-  phone: boolean;
   /** Minutes since somebody or something last confirmed the position. null when nobody has. */
   seenAgo: Min | null;
   /** Time par for what they have played so far. */

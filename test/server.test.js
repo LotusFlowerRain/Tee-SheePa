@@ -14,13 +14,13 @@ import { checkEvent, foldDay, inOrder } from '../core/day.js';
 import { HOUR, MINUTE } from '../core/time.js';
 import { handle } from '../server/app.js';
 import { Database, open, start } from '../server/node.js';
-import worker, { CourseServer } from '../server/worker.js';
+import worker, { CourseServer, Desk } from '../server/worker.js';
 import { DAY, at, course } from './helpers.js';
 import { PLAN, booking, claimed, event, mapped, server, spot } from './server-helpers.js';
 
 test('a new server belongs to the first person who claims it', async () => {
   const it = server();
-  assert.deepEqual((await it.send('GET', '/api/hello')).body, { app: 'tee-sheepa', version: '1.2.3', claimed: false, course: null });
+  assert.deepEqual((await it.send('GET', '/api/hello')).body, { app: 'tee-sheepa', version: '1.2.3', hosted: false, claimed: false, course: null });
   const both = await Promise.all([it.send('POST', '/api/claim', { body: { name: 'Alex' } }), it.send('POST', '/api/claim', { body: { name: 'Mallory' } })]);
   assert.deepEqual(both.map(r => r.status).sort(), [201, 409]);
   const mine = both.find(r => r.status === 201)?.body;
@@ -51,7 +51,7 @@ test('two devices see what the other one wrote, in the order it arrived', async 
   assert.equal(first.full, true);
   assert.equal(first.rev, 1);
   assert.equal(first.course.name, 'Test Links');
-  assert.deepEqual(first.me, { role: 'marshal', name: 'Sam' });
+  assert.deepEqual(first.me, { role: 'marshal', name: 'Sam', hosted: false });
 
   assert.deepEqual((await it.post([booking('g1', '9:00')], shop)).body, { seq: 1 });
   assert.deepEqual((await it.post([event('seen', '9:30', { group: 'g1', i: 2, src: 'marshal' })], marshal)).body, { seq: 2 });
@@ -114,10 +114,11 @@ test('each role may do what docs/api.md says and nothing else', async () => {
     ['GET', '/api/links', undefined, 'manager'],
     ['POST', '/api/links', { role: 'display' }, 'manager'],
     ['DELETE', '/api/links/none', undefined, 'manager'],
-    ['PUT', '/api/trackers/CART07', { label: 'Cart 7' }, 'manager shop'],
-    ['DELETE', '/api/trackers/CART07', undefined, 'manager shop'],
-    ['GET', '/api/track-address', undefined, 'manager'],
-    ['POST', '/api/track-address', undefined, 'manager'],
+    ['GET', '/api/phones', undefined, 'manager shop marshal'],
+    ['PUT', '/api/phones/none', { group: 'g1', name: 'Ana' }, 'manager shop'],
+    ['DELETE', '/api/phones/none', undefined, 'manager shop'],
+    ['GET', '/api/bell?since=', undefined, 'manager shop'],
+    ['DELETE', '/api/course', undefined, 'manager'],
     ['GET', '/api/backup', undefined, 'manager'],
     ['POST', '/api/restore', {}, 'manager'],
   ];
@@ -137,7 +138,7 @@ test('a marshal may undo their own events, also a repeated undo, but not those o
   assert.equal((await it.post([start], sam)).status, 200);
   const other = await it.post([event('undo', '9:01', { ref: start.id })], kim);
   assert.equal(other.status, 403);
-  assert.match(other.body.error, /pro shop/);
+  assert.match(other.body.error, /golf shop/);
   assert.equal((await it.post([undo], sam)).status, 200);
   assert.equal((await it.post([undo], sam)).status, 200, 'the answer to the first one was lost on the way');
   const hold = event('hold.start', '9:05');
@@ -154,7 +155,7 @@ test('an undo may come before the entry it takes back, as long as both are from 
   const theirs = event('hold.start', '9:05');
   await it.post([theirs]);
   /** @type {any} */
-  const tracked = event('seen', '9:05', { group: 'g1', i: 1, src: 'tracker' });
+  const tracked = event('seen', '9:05', { group: 'g1', i: 1, src: 'phone' });
   it.data.append(DAY, [tracked], null);
   for (const other of [theirs, tracked]) {
     assert.equal((await it.post([event('undo', '9:06', { ref: other.id }), other], sam)).status, 403, 'sending a copy of it does not make it theirs');
@@ -196,7 +197,7 @@ test('a deleted link stops working, the last manager link stays', async () => {
   const alex = links.find((/** @type {any} */ l) => l.me), marshal = links.find((/** @type {any} */ l) => !l.me);
   assert.deepEqual([marshal.role, marshal.name, marshal.usedAt, marshal.me], ['marshal', 'Sam', it.now, false]);
   assert.equal((await it.send('DELETE', `/api/links/${marshal.id}`, { key: it.key })).status, 200);
-  assert.equal((await it.sync(`day=${DAY}`, sam)).error, 'This link no longer works. Ask the manager for a new one.');
+  assert.equal((await it.sync(`day=${DAY}`, sam)).error, 'This link is no longer valid. Ask your manager for a new one.');
   assert.equal((await it.send('DELETE', `/api/links/${alex.id}`, { key: it.key })).status, 409);
   const second = await it.link('manager', 'Robin');
   assert.equal((await it.send('DELETE', `/api/links/${alex.id}`, { key: second })).status, 200);
@@ -344,25 +345,25 @@ test('a server without a course has nothing to back up', async () => {
   assert.deepEqual([(await it.sync()).rev, (await it.sync()).course], [0, null]);
 });
 
-/** A server with a group and a cart, and a way to send positions. @param {{time?: string, course?: any}} [o] */
-async function tracking(o = {}) {
+/** A server with a group and the phone of a golfer in it, and a way to send positions. @param {{time?: string, course?: any}} [o] */
+async function following(o = {}) {
   const it = await claimed({ course: mapped, ...o });
-  const { path } = (await it.send('GET', '/api/track-address', { key: it.key })).body;
-  await it.post([booking('g1', '10:00'), event('tracker.give', '9:50', { group: 'g1', tracker: 'CART07' })]);
-  /** @param {string} time @param {[number, number]|null} point @param {object} [more] */
-  const report = async (time, point, more = {}) => {
-    const fields = { id: 'CART07', timestamp: String(at(time) / 1000), ...(point ? { lon: String(point[0]), lat: String(point[1]), accuracy: '5' } : {}), ...more };
-    const answer = await it.send('POST', path, { body: new URLSearchParams(fields).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8' } });
-    assert.deepEqual([answer.status, answer.text], [200, '[]']);
+  await it.post([booking('g1', '10:00')]);
+  const { code } = (await it.send('POST', '/api/phones', { key: it.key })).body;
+  const { key } = (await it.send('POST', '/api/round', { body: { code, group: 'g1', join: true } })).body;
+  /** @param {number} ms @param {[number, number]} point */
+  const report = async (ms, [lon, lat]) => {
+    it.now = Math.max(it.now, ms);
+    return (await it.send('POST', '/api/round/here', { key, body: { points: [{ ago: it.now - ms, lon, lat, accuracy: 5 }] } })).status;
   };
   return Object.assign(it, {
-    path, report,
+    report,
     /** Drive on from one spot to another, a position every 30 seconds. The clock runs along unless told otherwise. @param {string} from @param {number} minutes @param {number} a @param {number} b places on the path, 1.5 is halfway the second hole @param {boolean} [live] */
     drive: async (from, minutes, a, b, live = true) => {
       for (let k = 0; k <= minutes * 2; k++) {
         const ms = at(from) + (k * MINUTE) / 2, x = a + ((b - a) * k) / (minutes * 2), i = Math.min(17, Math.floor(x));
         if (live) it.now = ms;
-        await report('0:00', spot(i, x - i), { timestamp: String(ms / 1000) });
+        assert.equal(await report(ms, spot(i, x - i)), 200);
       }
     },
     /** @param {string} type */
@@ -370,58 +371,38 @@ async function tracking(o = {}) {
   });
 }
 
-test('a device nobody knows is listed and does nothing until it is given to a group', async () => {
-  const it = await tracking();
-  await it.report('10:00', spot(3, 0.5), { id: 'NEW 1', batt: '55', charge: 'true' });
-  const { trackers, live } = await it.sync();
-  assert.deepEqual(trackers, [{ id: 'NEW-1', label: 'NEW-1', heardAt: it.now, battery: 55, charging: true, group: null }]);
-  assert.deepEqual(live, {});
-  await it.send('PUT', '/api/trackers/NEW-1', { key: it.key, body: { label: 'Cart 7' } });
-  await it.post([event('tracker.give', '10:00', { group: 'g1', tracker: 'NEW-1' })]);
-  assert.deepEqual((await it.sync()).trackers.map((/** @type {any} */ t) => [t.label, t.group]), [['Cart 7', 'g1']]);
-  assert.deepEqual((await it.sync(`day=${DAY}`, await it.link('display', 'TV'))).trackers, []);
-});
-
 test('a group is followed from hole to hole, with the time of the first position on each', async () => {
-  const it = await tracking();
+  const it = await following();
   await it.drive('10:00', 45, 0, 3.5);
-  const { live, trackers } = await it.sync();
+  const { live, phones } = await it.sync();
   assert.equal(live.g1.i, 3);
   assert.equal(live.g1.at, at('10:45'));
-  assert.deepEqual(live.g1.point, spot(3, 0.5));
-  assert.equal(trackers[0].group, 'g1');
+  assert.deepEqual(live.g1.point, spot(3, 0.5).map(x => Number(x.toFixed(6))));
+  assert.equal(phones[0].group, 'g1');
   const seen = await it.logged('seen');
-  assert.deepEqual(seen.map((/** @type {any} */ e) => [e.i, e.part, e.src]), [[1, 0, 'tracker'], [2, 0, 'tracker'], [3, 0, 'tracker']]);
+  assert.deepEqual(seen.map((/** @type {any} */ e) => [e.i, e.part, e.src]), [[1, 0, 'phone'], [2, 0, 'phone'], [3, 0, 'phone']]);
   seen.forEach((/** @type {any} */ e, /** @type {number} */ k) => {
     const real = at('10:00') + ((k + 1) * 45 * MINUTE) / 3.5;
     assert.ok(Math.abs(e.at - real) <= 2 * MINUTE, `hole ${k + 2} is off by ${(e.at - real) / MINUTE} minutes`);
   });
 });
 
-test('nothing but the latest position is stored', async () => {
-  const it = await tracking();
-  await it.drive('10:00', 20, 0, 1.5);
-  const file = JSON.stringify([it.data.trackers(), it.data.events(DAY)]);
-  assert.ok(!file.includes(String(spot(0, 0.3)[1])));
-  assert.ok(file.length < 5000, `${file.length} characters`);
-});
-
 test('a backlog after a gap in the signal still gives hole times and never moves the group back', async () => {
-  const it = await tracking();
+  const it = await following();
   await it.drive('10:00', 10, 0, 0.8);
   it.now = at('10:40');
   await it.drive('10:10', 30, 0.8, 3.2, false);
   assert.deepEqual((await it.logged('seen')).map((/** @type {any} */ e) => e.i), [1, 2, 3]);
   const { live } = await it.sync();
   assert.equal(live.g1.at, at('10:40'));
-  await it.report('10:12', spot(0, 0.9));
-  await it.report('10:40', spot(3, 0.2));
+  await it.report(at('10:12'), spot(0, 0.9));
+  await it.report(at('10:40'), spot(3, 0.2));
   assert.deepEqual((await it.sync()).live, live);
   assert.equal((await it.logged('seen')).length, 3);
 });
 
-test('what a marshal says counts more than the tracker, and an undo takes it back', async () => {
-  const it = await tracking();
+test('what a marshal says counts more than the phone, and an undo takes it back', async () => {
+  const it = await following();
   await it.drive('10:00', 20, 0, 1.5);
   const tap = event('seen', '10:20', { group: 'g1', i: 6, part: 0.5, src: 'marshal' });
   await it.post([tap]);
@@ -437,30 +418,12 @@ test('what a marshal says counts more than the tracker, and an undo takes it bac
   assert.equal((await it.logged('seen')).at(-1).i, 8);
 });
 
-test('a group that leaves the last green is finished, and its tracker is left alone', async () => {
-  const it = await tracking();
-  await it.post([event('seen', '10:00', { group: 'g1', i: 16, part: 0.5, src: 'marshal' })]);
-  await it.drive('10:01', 20, 16.6, 17.98);
-  for (let k = 0; k < 12; k++) {
-    it.now += MINUTE / 2;
-    await it.report('0:00', PLAN.lonLat([1500, -300 - k * 10]), { timestamp: String(it.now / 1000) });
-  }
-  const finished = await it.logged('group.finish');
-  assert.equal(finished.length, 1);
-  assert.ok(Math.abs(finished[0].at - at('10:21')) <= MINUTE);
-  assert.deepEqual((await it.sync()).live, {});
-  await it.report('10:26', spot(3, 0.5));
-  assert.equal((await it.logged('group.finish')).length, 1);
-  assert.deepEqual((await it.sync()).live, {});
-});
-
 test('a cart that drives past the last green after two holes has not finished', async () => {
-  const it = await tracking();
+  const it = await following();
   await it.drive('10:00', 25, 0, 1.9);
   await it.drive('10:26', 1, 16.9, 17.98);
   for (let k = 0; k < 10; k++) {
-    it.now += MINUTE / 2;
-    await it.report('0:00', PLAN.lonLat([1500, -300]), { timestamp: String(it.now / 1000) });
+    await it.report(it.now + MINUTE / 2, PLAN.lonLat([1500, -300]));
   }
   await it.drive('10:33', 10, 2.1, 2.9);
   assert.deepEqual(await it.logged('group.finish'), []);
@@ -468,61 +431,13 @@ test('a cart that drives past the last green after two holes has not finished', 
 });
 
 test('positions before the round and away from the course do not show on the board', async () => {
-  const it = await tracking({ time: '9:00' });
-  await it.report('9:00', spot(17, 1));
+  const it = await following({ time: '9:00' });
+  await it.report(at('9:00'), spot(17, 1));
   assert.deepEqual((await it.sync()).live, {});
-  it.now = at('10:00');
-  await it.report('10:00', spot(0, 0));
-  await it.report('10:01', PLAN.lonLat([5000, 5000]));
-  const { live, trackers } = await it.sync();
-  assert.deepEqual(live.g1.point, spot(0, 0));
-  assert.equal(trackers[0].heardAt, it.now);
-  assert.equal(JSON.stringify(it.data.trackers()).includes(String(PLAN.lonLat([5000, 5000])[0]).slice(0, 8)), false);
-});
-
-test('a tracker that is taken away or given to others leaves the group', async () => {
-  const it = await tracking();
-  await it.report('10:00', spot(0, 0.1));
-  assert.ok((await it.sync()).live.g1);
-  await it.post([booking('g2', '10:00'), event('tracker.give', '10:00', { group: 'g2', tracker: 'CART07' })]);
-  assert.deepEqual((await it.sync()).live, {});
-  assert.equal((await it.sync()).trackers[0].group, 'g2');
-  await it.post([event('tracker.take', '10:00', { tracker: 'CART07' })]);
-  assert.equal((await it.sync()).trackers[0].group, null);
-});
-
-test('a tracker given out the evening before begins with the new day', async () => {
-  const it = await tracking({ time: '20:00' });
-  await it.report('20:00', null);
-  const tomorrow = '2026-06-11', later = 24 * HOUR;
-  await it.post([{ ...booking('g9', '10:00'), tee: at('10:00') + later }, event('tracker.give', '20:00', { group: 'g9', tracker: 'CART07' })], it.key, tomorrow);
-  assert.equal((await it.sync()).trackers[0].group, 'g1');
-  it.now = at('10:00') + later;
-  await it.report('10:00', spot(0, 0.2), { timestamp: String(it.now / 1000) });
-  const { trackers, live } = await it.sync(`day=${tomorrow}`);
-  assert.equal(trackers[0].group, 'g9');
-  assert.equal(live.g9.i, 0);
-  assert.deepEqual((await it.sync()).live, {}, 'yesterday has no live positions');
-});
-
-test('a tracker always gets 200 and an empty list, only a wrong secret gets 404', async () => {
-  const it = await tracking();
-  const bad = ['', '{', '{"_type":"lwt"}', 'id=CART07', 'id=CART07&lat=abc&lon=1&timestamp=x', '{"location":{"coords":null},"device_id":"x"}', `id=${'x'.repeat(2 * 1024 * 1024)}`];
-  for (const body of bad) {
-    const answer = await it.send('POST', it.path, { body });
-    assert.deepEqual([answer.status, answer.text], [200, '[]'], body.slice(0, 40));
-  }
-  assert.equal((await it.send('GET', `${it.path}?id=CART07&notificationToken=abc`)).status, 200);
-  assert.equal((await it.send('GET', '/track/wrong')).status, 404);
-  assert.equal((await it.send('POST', '/api/track-address', { key: it.key })).status, 200);
-  assert.equal((await it.send('GET', it.path)).status, 404, 'the old address stops working');
-});
-
-test('a tracker gets 200 even when the database fails', async t => {
-  const it = await tracking();
-  t.mock.method(console, 'error', () => {});
-  t.mock.method(it.data, 'saveTracker', () => { throw new Error('disk full'); });
-  await it.report('10:00', spot(0, 0.1));
+  await it.report(at('10:00'), spot(0, 0));
+  await it.report(at('10:01'), PLAN.lonLat([5000, 5000]));
+  assert.deepEqual((await it.sync()).live.g1.point, spot(0, 0).map(x => Number(x.toFixed(6))));
+  assert.equal(JSON.stringify(it.data.phones()).includes(String(PLAN.lonLat([5000, 5000])[0]).slice(0, 8)), false);
 });
 
 test('people can still read the board when nothing can be written any more', async t => {
@@ -538,60 +453,94 @@ test('people can still read the board when nothing can be written any more', asy
   assert.ok(!body.error.includes('quota'), 'details stay in the log of the server');
 });
 
-test('phones, OwnTracks, Traccar servers and LoRaWAN networks can all report', async () => {
-  const it = await tracking();
-  const [lon, lat] = spot(0, 0.3), time = new Date(at('10:00')).toISOString();
-  /** @type {[string, unknown][]} */
-  const messages = [
-    [`?id=OLD&timestamp=${at('10:00') / 1000}&lat=${lat}&lon=${lon}&batt=80`, ''],
-    ['', { location: { timestamp: time, coords: { latitude: lat, longitude: lon, accuracy: 5 }, battery: { level: 0.5, is_charging: false } }, device_id: 'NINE' }],
-    ['', { _type: 'location', tid: 'OT', tst: at('10:00') / 1000, lat, lon, batt: 70 }],
-    ['', { position: { fixTime: time, serverTime: time, valid: true, latitude: lat, longitude: lon, accuracy: 0, attributes: { batteryLevel: 60 } }, device: { uniqueId: '356938035643809', phone: '555 0100' } }],
-    ['', { end_device_ids: { device_id: 'lora' }, received_at: time, uplink_message: { decoded_payload: { latitude: lat, longitude: lon } } }],
-    ['?event=up', { time, deviceInfo: { deviceName: 'chirp' }, object: { latitude: lat, longitude: lon } }],
-  ];
-  for (const [query, body] of messages) assert.equal((await it.send('POST', it.path + query, { body })).text, '[]');
-  const { trackers } = await it.sync();
-  assert.deepEqual(trackers.map((/** @type {any} */ t) => t.id).sort(), ['356938035643809', 'NINE', 'OLD', 'OT', 'chirp', 'lora']);
-});
-
-test('a deleted tracker comes back with its group when it reports again', async () => {
-  const it = await tracking();
-  await it.report('10:00', null);
-  await it.send('DELETE', '/api/trackers/CART07', { key: it.key });
-  assert.deepEqual((await it.sync()).trackers, []);
-  await it.report('10:00', null);
-  assert.equal((await it.sync()).trackers[0].group, 'g1');
-});
-
 // On Cloudflare, with a stand-in for its storage
+
+/** What Cloudflare gives an object. */
+function storage() {
+  const { db } = open(':memory:');
+  for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()) db.exec(`DROP TABLE ${name}`);
+  const it = {
+    db, alarm: /** @type {number|null} */ (null), erased: false,
+    sql: { exec: (/** @type {string} */ sql, /** @type {any[]} */ ...values) => { const rows = db.prepare(sql).all(...values); return { toArray: () => rows }; } },
+    transactionSync: (/** @type {() => any} */ fn) => { db.exec('SAVEPOINT s'); const result = fn(); db.exec('RELEASE s'); return result; },
+    kept: /** @type {Map<string, any>} */ (new Map()), get: async (/** @type {string} */ k) => it.kept.get(k), put: async (/** @type {string} */ k, /** @type {unknown} */ v) => { it.kept.set(k, v); },
+    getAlarm: async () => it.alarm, setAlarm: async (/** @type {number} */ at) => { it.alarm = at; }, deleteAlarm: async () => { it.alarm = null; },
+    deleteAll: async () => { it.erased = true; for (const { name } of db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()) db.exec(`DROP TABLE ${name}`); },
+  };
+  return it;
+}
 
 test('the Worker passes requests to one object, and an alarm erases names at night', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: at('10:00') });
-  const { db } = open(':memory:');
-  let alarm = /** @type {number|null} */ (null);
-  const object = new CourseServer({ storage: {
-    sql: { exec: (sql, ...values) => { const rows = db.prepare(sql).all(...values); return { toArray: () => rows }; } },
-    transactionSync: fn => { db.exec('SAVEPOINT s'); const result = fn(); db.exec('RELEASE s'); return result; },
-    getAlarm: async () => alarm, setAlarm: async at => { alarm = at; },
-  } });
-  const env = { COURSE: { getByName: () => object } };
+  const store = storage(), env = /** @type {any} */ ({}), object = new CourseServer({ storage: store }, env);
+  env.COURSE = { getByName: () => object };
   const ask = (/** @type {string} */ path, /** @type {RequestInit} */ o = {}) => worker.fetch(new Request(`https://course.test${path}`, o), env);
   const { key } = await (await ask('/api/claim', { method: 'POST' })).json(), headers = { authorization: `Bearer ${key}` };
   await ask('/api/events', { method: 'POST', headers, body: JSON.stringify({ day: DAY, events: [booking('g1', '9:00')] }) });
+  const names = () => JSON.stringify(store.db.prepare('SELECT body FROM event').all()).includes('Party');
   assert.equal((await ask('/server/app.js')).status, 404);
-  assert.equal(alarm, at('11:00'));
+  assert.equal(store.alarm, at('11:00'));
+  assert.equal(names(), true);
+  assert.equal((await ask('/api/course', { method: 'DELETE', headers })).status, 409, 'a server of the course itself is deleted where it runs');
 
   t.mock.timers.setTime(at('10:00') + 48 * HOUR);
   await object.alarm();
-  assert.ok(alarm > Date.now());
-  assert.equal(JSON.stringify(object.data.events(DAY)).includes('Party'), false);
+  assert.ok(Number(store.alarm) > Date.now());
+  assert.equal(names(), false);
 
   t.mock.method(console, 'error', () => {});
   env.COURSE.getByName = () => { throw new Error('over the limit'); };
   const down = await ask('/api/hello');
   assert.equal(down.status, 503);
   assert.equal(down.headers.get('access-control-allow-origin'), '*');
+});
+
+test('the shared server keeps many courses apart, and only makes one when somebody asks for it', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: at('10:00') });
+  /** @type {Map<string, {object: any, store: ReturnType<typeof storage>}>} */
+  const courses = new Map(), counted = storage(), env = /** @type {any} */ ({ DESK: { getByName: () => new Desk({ storage: counted }) } }) /* asleep after every question */;
+  env.COURSE = { getByName: (/** @type {string} */ id) => {
+    if (!courses.has(id)) { const store = storage(); courses.set(id, { store, object: new CourseServer({ storage: store }, env) }); }
+    return courses.get(id)?.object;
+  } };
+  const ask = async (/** @type {string} */ method, /** @type {string} */ path, /** @type {{key?: string, body?: unknown, from?: string, headers?: Record<string, string>}} */ { key, body, from = '1.1.1.1', headers = {} } = {}) => {
+    const r = await worker.fetch(new Request(`https://shared.test${path}`, { method, headers: { 'cf-connecting-ip': from, ...(key ? { authorization: `Bearer ${key}` } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }), env);
+    return { status: r.status, body: r.status === 204 ? null : await r.json(), headers: r.headers };
+  };
+  assert.equal((await ask('GET', '/api/hello')).body.hosted, true);
+  const a = (await ask('POST', '/api/courses', { body: { name: 'Ann' } })).body, b = (await ask('POST', '/api/courses')).body;
+  assert.match(a.id, /^[a-z0-9]{10}$/);
+  assert.notEqual(a.id, b.id);
+  assert.equal((await ask('PUT', `/c/${a.id}/api/course`, { key: a.key, body: { course: mapped, rev: 0 } })).status, 200);
+  assert.equal((await ask('GET', `/c/${a.id}/api/sync?day=${DAY}`, { key: a.key })).body.me.hosted, true);
+  assert.equal((await ask('GET', `/c/${b.id}/api/sync?day=${DAY}`, { key: a.key })).status, 401, 'a key opens its own course only');
+  assert.ok((await ask('GET', `/c/${a.id}/api/phones`, { key: a.key })).body.code, 'the code for golfers is there from the start');
+  // A course nobody has made is not made by asking for it, not even with the mark the server uses itself.
+  for (const headers of /** @type {Record<string, string>[]} */ ([{}, { 'x-new-course': '1' }])) assert.equal((await ask('POST', '/c/abcdefghjk/api/claim', { headers })).status, 404);
+  assert.deepEqual(courses.get('abcdefghjk')?.store.db.prepare('SELECT name FROM sqlite_schema').all(), []);
+  for (const path of ['/c/', '/c/x/api/hello', '/server/app.js', '/api/sync']) assert.equal((await ask('GET', path)).status, 404, path);
+  assert.equal((await ask('OPTIONS', `/c/${a.id}/api/round`)).headers.get('access-control-allow-origin'), '*');
+  // Not without end.
+  const statuses = [];
+  for (let k = 0; k < 6; k++) statuses.push((await ask('POST', '/api/courses', { from: '2.2.2.2' })).status);
+  assert.deepEqual(statuses, [201, 201, 201, 201, 201, 429]);
+  const block = [];
+  for (let k = 0; k < 6; k++) block.push((await ask('POST', '/api/courses', { from: `2001:db8:1:1::${k}` })).status);
+  assert.deepEqual(block.slice(-2), [201, 429], 'one home has many addresses');
+  // The manager can take everything back.
+  assert.equal((await ask('DELETE', `/c/${a.id}/api/course`, { key: a.key })).status, 200);
+  assert.deepEqual([courses.get(a.id)?.store.erased, courses.get(a.id)?.store.alarm], [true, null]);
+  assert.equal((await ask('GET', `/c/${a.id}/api/sync`, { key: a.key })).status, 404);
+  for (const [method, path] of [['GET', 'round'], ['DELETE', 'round'], ['POST', 'round/here']]) assert.equal((await ask(method, `/c/${a.id}/api/${path}`, { key: 'phone' })).status, 410, 'a golfer on the course hears that it is over');
+  // A course that was never set up goes after a week, a real one not even after a long winter.
+  const c = (await ask('POST', '/api/courses')).body;
+  await ask('PUT', `/c/${c.id}/api/course`, { key: c.key, body: { course: mapped, rev: 0 } });
+  const erasedAfter = async (/** @type {number} */ days) => {
+    t.mock.timers.setTime(at('10:00') + days * 24 * HOUR);
+    for (const id of [b.id, c.id]) if (!courses.get(id)?.store.erased) await courses.get(id)?.object.alarm();
+    return [b.id, c.id].map(id => courses.get(id)?.store.erased);
+  };
+  assert.deepEqual([await erasedAfter(6), await erasedAfter(8), await erasedAfter(300), await erasedAfter(401)], [[false, false], [true, false], [true, false], [true, true]]);
 });
 
 // The real server

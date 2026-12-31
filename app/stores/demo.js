@@ -1,8 +1,11 @@
 // The demo: a made-up Saturday with its own clock. Nothing is saved.
 // @ts-check
 import { addDays, atTime } from '../../core/time.js';
-import { DEMO_DAY, DEMO_START, makeDemo, pastDay } from '../../demo/day.js';
+import { ARRIVING, DEMO_DAY, DEMO_START, makeDemo, pastDay } from '../../demo/day.js';
 import { Store } from './base.js';
+
+/** Real milliseconds until the first golfer checks in, how long after the first thing somebody has done, and from one to the next. The card must not cover what the visitor wants to try first. */
+const FIRST = 40_000, SOON = 6000, NEXT = 40_000;
 
 export class DemoStore extends Store {
   kind = /** @type {const} */ ('demo');
@@ -15,6 +18,10 @@ export class DemoStore extends Store {
   #clock;
   #real = performance.now();
   #timer;
+  /** Golfers who check in while somebody is looking. @type {import('./base.js').PhoneDot[]} */
+  #guests = [];
+  #arrived = 0;
+  #next = performance.now() + FIRST;
 
   constructor() {
     super();
@@ -33,14 +40,38 @@ export class DemoStore extends Store {
     const real = performance.now();
     this.#clock = Math.min(this.last, this.#clock + (real - this.#real) * this.speed);
     this.#real = real;
+    // One at a time: the next one comes some time after the last one has a name.
+    if (this.waiting.length) this.#next = Math.max(this.#next, real + NEXT);
+    else if (real >= this.#next) this.arrive();
+    this.#refresh();
+  }
+  /** A golfer scans the code on the counter. */
+  arrive() {
+    if (this.#arrived >= ARRIVING.length) return;
+    const k = this.#arrived++;
+    this.#next = performance.now() + NEXT;
+    this.#guests.push({ id: `guest-${k}`, number: 71 + k, name: ARRIVING[k], group: null, joined: this.#clock, at: null, point: null });
     this.#refresh();
   }
   #refresh() {
-    Object.assign(this, this.#demo.at(this.#clock, this.#own));
+    const { phones, ...rest } = this.#demo.at(this.#clock, this.#own);
+    // Who has checked in here goes out with the group. From then on the made-up phones of the group show where it is.
+    Object.assign(this, rest, { phones: [...phones, ...this.#guests] });
     this.changed();
   }
+  /** @param {string} id @param {{group: string, name: string}} to */
+  async placePhone(id, to) {
+    this.#guests = this.#guests.map(p => (p.id === id ? { ...p, ...to } : p));
+    this.#refresh();
+  }
+  /** @param {string} id */
+  async dropPhone(id) { this.#guests = this.#guests.filter(p => p.id !== id); this.#refresh(); }
   /** @param {import('./base.js').DayEvent[]} events */
-  async keep(events) { this.#own.push(...events); this.#refresh(); }
+  async keep(events) {
+    if (!this.#arrived) this.#next = Math.min(this.#next, performance.now() + SOON);
+    this.#own.push(...events);
+    this.#refresh();
+  }
   /** The demo day and the fortnight before it. */
   async days() { return Array.from({ length: 15 }, (_, k) => addDays(DEMO_DAY, -k)); }
   /** @param {string} day */

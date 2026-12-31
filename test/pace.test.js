@@ -83,12 +83,12 @@ test('a group that catches up after a visit is left alone, one that loses more i
   const day = (/** @type {number} */ minutesAHole) => {
     const log = logbook();
     log.group('Ames', '7:00'); log.group('Boyd', '7:10'); log.group('Cole', '7:20'); log.group('Dunn', '7:30');
-    for (let i = 1; i < 14; i++) log.add({ at: at('7:00') + i * 13 * MINUTE, type: 'seen', group: 'Ames', i, part: 0, src: 'tracker' });
+    for (let i = 1; i < 14; i++) log.add({ at: at('7:00') + i * 13 * MINUTE, type: 'seen', group: 'Ames', i, part: 0, src: 'phone' });
     // Boyd needs 19 minutes a hole for six holes, then somebody speaks to them.
-    for (let i = 1; i <= 6; i++) log.add({ at: at('7:10') + i * 19 * MINUTE, type: 'seen', group: 'Boyd', i, part: 0, src: 'tracker' });
+    for (let i = 1; i <= 6; i++) log.add({ at: at('7:10') + i * 19 * MINUTE, type: 'seen', group: 'Boyd', i, part: 0, src: 'phone' });
     const visit = at('7:10') + 6 * 19 * MINUTE;
     log.add({ at: visit, type: 'call.visit', group: 'Boyd', outcome: 'talked' });
-    for (let i = 7; i <= 10; i++) log.add({ at: visit + (i - 6) * minutesAHole * MINUTE, type: 'seen', group: 'Boyd', i, part: 0, src: 'tracker' });
+    for (let i = 7; i <= 10; i++) log.add({ at: visit + (i - 6) * minutesAHole * MINUTE, type: 'seen', group: 'Boyd', i, part: 0, src: 'phone' });
     return readBoard(course, log.day(), {}, visit + 4 * minutesAHole * MINUTE + MINUTE).calls.find(c => c.group === 'Boyd');
   };
   const better = day(12), worse = day(18);
@@ -157,7 +157,7 @@ test('with a starter on duty, nobody is on the course until somebody says so', (
   assert.equal(read(log, '7:25', {}, c).byId.Ames.state, 'ok');
 });
 
-test('a tracker reading beats an older sighting, a newer sighting beats an old reading', () => {
+test('a phone beats an older sighting, a newer sighting beats an old reading', () => {
   const log = logbook();
   log.group('Ames', '7:00');
   log.seen('Ames', '8:00', 4, 0.5);
@@ -198,7 +198,7 @@ test('when the whole field is slow, nobody gets the blame', () => {
   const now = at('9:50');
   for (const b of bookings) {
     log.add({ at: b.tee - MINUTE, type: 'group.add', group: b.id, tee: b.tee, name: b.id, size: 4, mode: 'cart', route: 'ab' });
-    world[b.id].enter.forEach((t, i) => { if (t <= now) log.add(i ? { at: t, type: 'seen', group: b.id, i, part: 0, src: 'tracker' } : { at: t, type: 'group.start', group: b.id }); });
+    world[b.id].enter.forEach((t, i) => { if (t <= now) log.add(i ? { at: t, type: 'seen', group: b.id, i, part: 0, src: 'phone' } : { at: t, type: 'group.start', group: b.id }); });
   }
   const b = readBoard(course, log.day(), {}, now);
   assert.ok(b.field > 1.05 && b.field < 1.2, `field ${b.field}`);
@@ -252,7 +252,7 @@ test('nine holes played twice: who waits on the first tee for the second loop is
   const log = logbook();
   log.group('Ames', '7:00', { route: 'aa' });
   log.add({ at: at('7:00'), type: 'group.start', group: 'Ames' });
-  nine.holes.slice(0, 8).reduce((s, h, i) => { log.add({ at: at('7:00') + (s + h.mins) * MINUTE, type: 'seen', group: 'Ames', i: i + 1, part: 0, src: 'tracker' }); return s + h.mins; }, 0);
+  nine.holes.slice(0, 8).reduce((s, h, i) => { log.add({ at: at('7:00') + (s + h.mins) * MINUTE, type: 'seen', group: 'Ames', i: i + 1, part: 0, src: 'phone' }); return s + h.mins; }, 0);
   // New groups every 8 minutes from two groups before Ames comes round, each of them 8 minutes late, and nobody notes that.
   for (let k = -2; k < 6; k++) {
     const tee = at('7:00') + (back + k * 8) * MINUTE;
@@ -269,7 +269,7 @@ test('nine holes played twice: who waits on the first tee for the second loop is
 test('a late start that nobody noted is not slow play', () => {
   const log = logbook();
   log.group('Ames', '8:10'); log.group('Boyd', '8:20'); log.group('Cole', '8:30');
-  log.add({ at: at('8:36'), type: 'seen', group: 'Boyd', i: 0, part: 0.08, src: 'tracker' });
+  log.add({ at: at('8:36'), type: 'seen', group: 'Boyd', i: 0, part: 0.08, src: 'phone' });
   const v = read(log, '8:37').byId.Boyd;
   assert.ok(v.own < 4, `own ${v.own}`);
   assert.equal(read(log, '8:37').calls.length, 0);

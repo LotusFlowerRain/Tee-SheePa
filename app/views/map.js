@@ -6,7 +6,7 @@ import { planAround, pointAlong } from '../../core/geo.js';
 import { aerialOf } from '../aerial.js';
 import { clock, listed, n, t } from '../lang.js';
 import { Chip, Icon, cx, html, useEffect, useMemo, useRef, useState } from '../ui.js';
-import { initials, nameOf, signed, stateOf, trustText } from '../words.js';
+import { golferName, initials, nameOf, signed, stateOf, trustText } from '../words.js';
 
 /** @typedef {import('../../core/types.d.ts').Board} Board */
 /** @typedef {import('../../core/types.d.ts').Course} Course */
@@ -114,10 +114,10 @@ const path = (/** @type {XY[]} */ pts, /** @type {boolean} */ closed) => `M${pts
  * @param {{
  *   board: Board, course: Course, live: Record<string, import('../../core/types.d.ts').LiveFix>, onPick: (id: string) => void,
  *   phones?: import('../../core/types.d.ts').PhoneDot[], photo?: boolean, wheel?: boolean, picked?: string|null, names?: boolean,
- *   plain?: boolean, big?: number,
- * }} p  plain: all groups look the same, for guests. big: how much larger than usual, for a television
+ *   plain?: boolean, big?: number, under?: number,
+ * }} p  plain: all groups look the same, for guests. big: how much larger than usual, for a television. under: pixels at the lower edge that a sheet covers
  */
-export function CourseMap({ board, course, live, phones = [], onPick, photo = false, wheel = false, picked = null, names = true, plain = false, big = 1 }) {
+export function CourseMap({ board, course, live, phones = [], onPick, photo = false, wheel = false, picked = null, names = true, plain = false, big = 1, under = 0 }) {
   const box = useRef(/** @type {HTMLDivElement|null} */ (null));
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState({ x: 0, y: 0, z: 1 });
@@ -172,7 +172,16 @@ export function CourseMap({ board, course, live, phones = [], onPick, photo = fa
   marks.sort((a, b) => weight(a.v) - weight(b.v));
   // Beside the large map the picked group is described already.
   const tip = plain || (wheel && over === picked) ? undefined : marks.find(m => m.v.id === over);
-  const dots = phones.flatMap(p => { const v = board.byId[p.group]; if (!v || v.hole === null || !p.point || board.now - (p.at ?? 0) > DOT_FOR) return []; const [x, y] = px(at.to(p.point)); return [{ p, v, x, y }]; });
+  /** Who has checked in is on the map from then on. Before the group has teed off, the dot is all there is of them. */
+  const isOut = (/** @type {GroupView|null} */ v) => v !== null && v.hole !== null;
+  const dots = phones.flatMap(p => {
+    const v = p.group === null ? null : board.byId[p.group];
+    if (v === undefined || (v && !isOut(v) && v.state !== 'booked' && v.state !== 'late') || !p.point || board.now - (p.at ?? 0) > DOT_FOR) return [];
+    const [x, y] = px(at.to(p.point));
+    return [{ p, v, x, y, said: false }];
+  });
+  // Around the clubhouse many stand close together. A name that would lie on another one is left out.
+  for (const d of dots) d.said = (!isOut(d.v) || d.v?.id === picked) && !dots.some(o => o.said && Math.abs(o.y - d.y) < 14 && Math.abs(o.x - d.x) < 90);
 
   // A group that was picked in the list comes into sight.
   const target = wheel ? marks.find(m => m.v.id === picked) : undefined;
@@ -180,23 +189,28 @@ export function CourseMap({ board, course, live, phones = [], onPick, photo = fa
     if (target && (target.x < 20 || target.y < 20 || target.x > size.w - 20 || target.y > size.h - 20)) setView(v => ({ ...v, x: v.x + size.w / 2 - target.x, y: v.y + size.h / 2 - target.y }));
   }, [picked]);
 
-  const plate = { w: (size.w < 420 ? 18 : 20) * big, h: 17 * big };
+  // The group in the sheet of a phone moves up from under it, together with the map.
+  const lift = under && target ? Math.max(0, Math.min(under, target.y - (size.h - under) / 2)) : 0;
+
+  // The round corners of that sheet lie over the last pixels.
+  const foot = wheel && side ? 16 : 0, plate = { w: (size.w < 420 ? 18 : 20) * big, h: 17 * big };
   const kept = useRef({ key: '', at: /** @type {Map<number, number>} */ (new Map()) }), key = [size.w, size.h, view.z, wide].join();
   if (kept.current.key !== key) kept.current = { key, at: new Map() };
   const ends = size.w > 0 ? at.lines.map((line, hole) => { const [x, y] = px(line[line.length - 1]); return { hole, x, y, angle: pointAlong(line, 1).angle }; }) : [];
   const numbers = placeNumbers(ends.sort((a, b) => Number(callAt.has(b.hole)) - Number(callAt.has(a.hole)) || a.hole - b.hole), [
     ...marks.map(m => ({ x: m.x, y: m.y, w: MARK * big, h: MARK * big })), ...dots.map(d => ({ x: d.x, y: d.y, w: 12, h: 12, by: 0.5 })),
-    ...(big === 1 ? [{ x: size.w - 25, y: 42, w: 34, h: 68 }] : []), { x: 66, y: size.h - (size.w <= 560 ? 37 : 16), w: 132, h: 34 }, ...(wheel && innerWidth > 1180 ? [{ x: 74, y: 30, w: 132, h: 44 }] : []), { x: size.w - Math.min(180, size.w / 2), y: size.h - 9, w: Math.min(360, size.w), h: 18 },
+    ...(big === 1 ? [{ x: size.w - 25, y: 42, w: 34, h: 68 }] : []), { x: 66, y: size.h - foot - (size.w <= 560 ? 37 : 16), w: 132, h: 34 }, ...(wheel && innerWidth > 1180 ? [{ x: 74, y: 30, w: 132, h: 44 }] : []), { x: size.w - Math.min(180, size.w / 2), y: size.h - foot - 9, w: Math.min(360, size.w), h: 18 },
   ], size, plate, kept.current.at);
 
   return html`
     <div ref=${box} class=${cx('map', aerial && 'photo', wheel && 'free')}>
-      <svg width=${size.w} height=${size.h} role="group" aria-label=${t('Map of {name}', { name: course.name })}>
+      <svg width=${size.w} height=${size.h} style=${{ transform: `translateY(${-lift}px)` }} role="group" aria-label=${t('Map of {name}', { name: course.name })}>
         <g transform=${`translate(${dx} ${dy}) scale(${k})`}>${ground}</g>
         ${size.w > 0 && course.holes.map((h, i) => html`<g class=${cx('hole', callAt.has(i) && 'call')} transform=${`translate(${numbers[i].x.toFixed(1)} ${numbers[i].y.toFixed(1)}) scale(${big})`}>
             <rect x=${-plate.w / big / 2} y="-8.500" width=${plate.w / big} height="17" rx="4" /><text y="4.300">${h.label}</text></g>`)}
-        ${dots.map(({ p, v, x, y }) => html`<g key=${p.id} class=${cx('phone-dot', stateOf(v, board).tone, (v.id === picked || v.id === over) && 'on')} transform=${`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${big})`} onClick=${() => onPick(v.id)} onPointerEnter=${() => setOver(v.id)} onPointerLeave=${() => setOver(null)}>
-            <circle r="10" class="reach" /><circle r="5" /></g>`)}
+        ${dots.map(({ p, v, x, y }) => html`<g key=${p.id} class=${cx('phone-dot', v && isOut(v) ? stateOf(v, board).tone : 'loose', v !== null && (v.id === picked || v.id === over) && 'on')} transform=${`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${big})`} onClick=${() => v && onPick(v.id)} onPointerEnter=${() => setOver(v?.id ?? null)} onPointerLeave=${() => setOver(null)}>
+            <title>${golferName(p)}</title><circle r="10" class="reach" /><circle r="5" /></g>`)}
+        ${side > 0 && !plain && marks.map(({ v, x, y }) => html`<circle key=${`near-${v.id}`} class="mark-near" cx=${x.toFixed(1)} cy=${y.toFixed(1)} r="22" onClick=${() => onPick(v.id)} />`)}
         ${marks.map(({ v, x, y }) => {
           const { tone, text } = plain ? { tone: 'ok', text: t('On the course') } : stateOf(v, board);
           return html`<g key=${v.id} class=${cx('mark', tone, v.trust === 'guess' && !plain && 'guess', v.id === picked && 'picked')} transform=${`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${big})`}
@@ -207,6 +221,11 @@ export function CourseMap({ board, course, live, phones = [], onPick, photo = fa
             <circle r=${MARK / 2 - 1} />${!plain && html`<text y="4">${names ? initials(v) : v.group.size}</text>`}
             ${v.state === 'held' && !plain && html`<g class="sign" transform="translate(9.500 -9.500)"><circle r="6.500" /><path d="M-1.800-2.600v5.200M1.800-2.600v5.200" /></g>`}
             ${callOf.get(v.id) === 'sent' && html`<g class="sign bad" transform="translate(9.500 -9.500)"><circle r="6.500" /><path d="M-3 .200l2.100 2.200L3-2.200" /></g>`}</g>`;
+        })}
+        ${dots.filter(d => d.said).map(({ p, x, y }) => {
+          // Beside the circle of a group, when one lies on the dot.
+          const over = marks.find(m => Math.abs(m.x - x) < MARK * big && Math.abs(m.y - y) < MARK * big / 2 + 6);
+          return html`<text key=${`name-${p.id}`} class="phone-name" x=${(over ? Math.max(x, over.x + (MARK / 2) * big) : x) + 9 * big} y=${y + 4 * big}>${golferName(p)}</text>`;
         })}
       </svg>
       ${tip && html`<${Tip} v=${tip.v} board=${board} course=${course} names=${names} x=${tip.x} y=${tip.y} width=${size.w} />`}
@@ -244,8 +263,8 @@ function Tip({ v, board, course, names, x, y, width }) {
   const { tone, text } = stateOf(v, board);
   return html`<div class="tip" style=${{ left: `${Math.min(width - 232, Math.max(8, x - 112))}px`, top: `${y > 150 ? y - 20 : y + 22}px`, transform: y > 150 ? 'translateY(-100%)' : '' }}>
     <strong>${names ? nameOf(v) : n(v.group.size, '1 player', '{n} players')}</strong> <${Chip} tone=${tone}>${text}<//>
-    <dl><dt>${t('Hole')}</dt><dd>${course.holes[/** @type {number} */ (v.hole)].label}</dd><dt>${t('Against the goal')}</dt><dd>${signed(v.over)} ${t('min')}</dd><dt>${t('Finish|time')}</dt><dd>${clock(v.finishAt, course.tz)}</dd></dl>
-    <span class="muted small">${trustText(v)}</span></div>`;
+    <dl><dt>${t('Hole')}</dt><dd>${course.holes[/** @type {number} */ (v.hole)].label}</dd><dt>${t('Against time par')}</dt><dd>${signed(v.over)} ${t('min')}</dd><dt>${t('Finish|time')}</dt><dd>${clock(v.finishAt, course.tz)}</dd></dl>
+    ${names && v.group.golfers?.length ? html`<p class="small">${v.group.golfers.join(', ')}</p>` : ''}<span class="muted small">${trustText(v)}</span></div>`;
 }
 
 /** @param {{turned: boolean, k: number, units: 'yd'|'m'}} p */
